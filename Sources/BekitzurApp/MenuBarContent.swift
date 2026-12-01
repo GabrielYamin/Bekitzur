@@ -129,7 +129,7 @@ private struct IdlePanel: View {
                         StatusDot(status: info.status)
                         Text(info.displayTitle).lineLimit(1)
                         Spacer()
-                        AvatarStack(names: (model.searchEntries[info.id]?.people ?? []).sorted(), size: 14)
+                        AvatarStack(names: model.searchEntries[info.id]?.everyone ?? [], size: 14)
                         Text(info.displayDate).font(.caption).foregroundStyle(.secondary).fixedSize()
                     }
                     .contentShape(Rectangle())

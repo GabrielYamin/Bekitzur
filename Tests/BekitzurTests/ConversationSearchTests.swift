@@ -24,6 +24,19 @@ struct ConversationSearchTests {
         #expect(entry.people == ["Dana"])
     }
 
+    /// The list shows who was there as the Conversation's header does, not only the people it can be found by.
+    @Test func everyoneIsEachSpeakerOnceTheUserAndUnnamedOnesToo() {
+        let entry = SearchEntry(result(speakers: [
+            ("Speaker 1", .named("Dana", similarity: 0.9)),
+            ("Speaker 2", .named("Gabriel", similarity: 0.8)),
+            ("Speaker 3", .suggested("Avi", similarity: 0.6)),
+            ("Speaker 4", .named("Dana", similarity: 0.7)),
+            ("Speaker 5", .unknown),
+        ]), user: "Gabriel")
+
+        #expect(entry.everyone == ["Dana", "Gabriel", "Speaker 3", "Speaker 5"])
+    }
+
     @Test func everyonePickedHasToBeInIt() {
         let both = SearchEntry(people: ["Dana", "Avi"], lines: [])
         let dana = SearchEntry(people: ["Dana"], lines: [])

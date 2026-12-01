@@ -149,7 +149,7 @@ struct MainWindow: View {
                         VStack(alignment: .leading, spacing: 2) {
                             ConversationRow(
                                 info: info,
-                                people: (model.searchEntries[info.id]?.people ?? []).sorted(),
+                                people: model.searchEntries[info.id]?.everyone ?? [],
                                 timeOnly: group.section == .today || group.section == .yesterday,
                                 category: model.category(of: info),
                                 showsCategory: model.categoryFilter == .all
@@ -240,7 +240,7 @@ struct RecordingTimer: View {
 /// A Conversation in the list: its title, when and how long, or what processing it is at, and who was in it.
 struct ConversationRow: View {
     let info: ConversationInfo
-    /// The people named in it, other than the user.
+    /// Everyone who talked, as the Conversation's header shows them.
     let people: [String]
     /// Under Today and Yesterday the time is enough; further back, the day.
     let timeOnly: Bool

@@ -115,6 +115,13 @@ public struct ProcessedConversation: Codable, Sendable, Equatable {
         self.notesEdited = notesEdited
     }
 
+    /// Everyone who talked, as the Conversation shows them: a name once however many Speakers have it, and a Speaker
+    /// without one by its label.
+    public var everyone: [String] {
+        var seen = Set<String>()
+        return speakers.map(\.displayName).filter { seen.insert($0).inserted }
+    }
+
     /// Who an Action Item can be for, to pick an Owner from: the Speakers, the named ones first, and those without a name
     /// by their label ("Speaker 2"), which naming them later changes in the Owners too; then anyone else the Notes have as
     /// an Owner, like someone named who wasn't there.

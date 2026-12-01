@@ -5,11 +5,14 @@ public struct SearchEntry: Sendable, Equatable {
     /// Its Speakers with a confirmed name, other than the user: someone with only a suggested name, or none, isn't known
     /// to have been there.
     public var people: Set<String>
+    /// Everyone who talked, the user and Speakers without a name too, for the list to show who was there.
+    public var everyone: [String]
     /// The Notes' text, then the Transcript's lines.
     public var lines: [String]
 
-    public init(people: Set<String>, lines: [String]) {
+    public init(people: Set<String>, everyone: [String] = [], lines: [String]) {
         self.people = people
+        self.everyone = everyone
         self.lines = lines
     }
 
@@ -19,6 +22,7 @@ public struct SearchEntry: Sendable, Equatable {
             guard case .named(let name, _) = speaker.naming, name.caseInsensitiveCompare(user) != .orderedSame else { return nil }
             return name
         })
+        everyone = result.everyone
         let notes = result.notes
         lines = [notes.summary] + notes.decisions.map(\.text) + notes.actionItems.map(\.text) + notes.openQuestions.map(\.text)
             + result.transcript.segments.map(\.text)
