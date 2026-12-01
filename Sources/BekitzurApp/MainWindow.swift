@@ -7,28 +7,11 @@ struct MainWindow: View {
 
     var body: some View {
         NavigationSplitView {
-            // Above the list rather than in its safe area, where rows scroll under the notes and show through them.
-            VStack(spacing: 0) {
-                VStack(spacing: 6) {
-                    RequirementsNote(model: model)
-                    PermissionsNote(model: model)
-                    ModelsNote(model: model)
-                    UpdateNote(model: model)
-                }
-                .padding(.horizontal, 10)
-                .padding(.top, 4)
-                .padding(.bottom, 6)
-                ConversationListHeader(model: model)
-                    .padding(.horizontal, 10)
-                    .padding(.top, 2)
-                    .padding(.bottom, 6)
-                conversationList
-            }
-            .dropDestination(for: URL.self) { urls, _ in
-                Task { await model.importRecordings(urls) }
-                return !urls.isEmpty
-            }
-            .navigationSplitViewColumnWidth(min: 240, ideal: 290, max: 420)
+            CategoriesColumn(model: model)
+                .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 280)
+        } content: {
+            listColumn
+                .navigationSplitViewColumnWidth(min: 240, ideal: 290, max: 420)
         } detail: {
             Group {
                 if let id = model.selection, let info = model.conversations.first(where: { $0.id == id }) {
@@ -87,10 +70,37 @@ struct MainWindow: View {
         .task { await model.refreshPermissions() }
     }
 
-    /// The Conversations the People menu and search leave.
+    private var listColumn: some View {
+        // Above the list rather than in its safe area, where rows scroll under the notes and show through them.
+        VStack(spacing: 0) {
+            VStack(spacing: 6) {
+                RequirementsNote(model: model)
+                PermissionsNote(model: model)
+                ModelsNote(model: model)
+                UpdateNote(model: model)
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
+            ConversationListHeader(model: model)
+                .padding(.horizontal, 10)
+                .padding(.top, 2)
+                .padding(.bottom, 6)
+            CategorizeNote(model: model)
+            conversationList
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            Task { await model.importRecordings(urls) }
+            return !urls.isEmpty
+        }
+    }
+
+    /// The Conversations the categories column, the People menu, and search leave.
     private var shownConversations: [ConversationInfo] {
-        guard model.filter.isActive else { return model.conversations }
-        return model.conversations.filter { model.filter.matches(title: $0.displayTitle, entry: model.searchEntries[$0.id]) }
+        let picked = model.categoryFilter, categories = model.categories
+        let inCategory = picked == .all ? model.conversations : model.conversations.filter { picked.matches($0, among: categories) }
+        guard model.filter.isActive else { return inCategory }
+        return inCategory.filter { model.filter.matches(title: $0.displayTitle, entry: model.searchEntries[$0.id]) }
     }
 
     /// Today, Yesterday, Previous 7 Days, Previous 30 Days, then each month, with its year when it isn't this one.
@@ -108,6 +118,29 @@ struct MainWindow: View {
         }
     }
 
+    @ViewBuilder
+    private var emptyList: some View {
+        if model.conversations.isEmpty {
+            ContentUnavailableView(
+                "No Conversations yet",
+                systemImage: "waveform",
+                description: Text("Record or import one above, or drop a recording or an exported Conversation here.")
+            )
+        } else if shownConversations.isEmpty, model.filter.isActive {
+            ContentUnavailableView(
+                "No matching Conversations",
+                systemImage: "magnifyingglass",
+                description: Text("A Conversation shows when everyone picked in People is in it and the search is in its title, Notes, or Transcript.")
+            )
+        } else if shownConversations.isEmpty {
+            ContentUnavailableView(
+                model.categoryFilter == .uncategorized ? "Every Conversation has a category" : "No Conversations in this category",
+                systemImage: "tray",
+                description: Text("Pick a Conversation's category on its page, or right-click it in the list.")
+            )
+        }
+    }
+
     private var conversationList: some View {
         List(selection: $model.selection) {
             ForEach(DaySection.group(shownConversations, date: \.startedAt, now: Date()), id: \.section) { group in
@@ -117,7 +150,9 @@ struct MainWindow: View {
                             ConversationRow(
                                 info: info,
                                 people: (model.searchEntries[info.id]?.people ?? []).sorted(),
-                                timeOnly: group.section == .today || group.section == .yesterday
+                                timeOnly: group.section == .today || group.section == .yesterday,
+                                category: model.category(of: info),
+                                showsCategory: model.categoryFilter == .all
                             )
                             if let excerpt = model.filter.excerpt(title: info.displayTitle, entry: model.searchEntries[info.id]) {
                                 SearchExcerpt(excerpt: excerpt).padding(.leading, 16)
@@ -126,6 +161,7 @@ struct MainWindow: View {
                         .tag(info.id)
                         .contextMenu {
                             Button("Rename…") { model.renaming = info.id }
+                            CategoryMenu(model: model, info: info)
                             Button("Export…") { Task { await model.export(info.id) } }
                                 .disabled(info.status == .recording || info.status == .processing)
                             Button("Show in Finder") { model.showInFinder(info.id) }
@@ -137,21 +173,7 @@ struct MainWindow: View {
                 }
             }
         }
-        .overlay {
-            if model.conversations.isEmpty {
-                ContentUnavailableView(
-                    "No Conversations yet",
-                    systemImage: "waveform",
-                    description: Text("Record or import one above, or drop a recording or an exported Conversation here.")
-                )
-            } else if shownConversations.isEmpty {
-                ContentUnavailableView(
-                    "No matching Conversations",
-                    systemImage: "magnifyingglass",
-                    description: Text("A Conversation shows when everyone picked in People is in it and the search is in its title, Notes, or Transcript.")
-                )
-            }
-        }
+        .overlay { emptyList }
         .alert("Rename Conversation", isPresented: Binding(get: { model.renaming != nil }, set: { if !$0 { model.renaming = nil } })) {
             TextField("Title", text: $newTitle)
             Button("Rename") {
@@ -222,6 +244,9 @@ struct ConversationRow: View {
     let people: [String]
     /// Under Today and Yesterday the time is enough; further back, the day.
     let timeOnly: Bool
+    var category: ConversationCategory?
+    /// In All Conversations; in a category, only a suggestion shows, to be kept or changed.
+    var showsCategory = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -240,6 +265,9 @@ struct ConversationRow: View {
                             RecordingTimer(since: info.startedAt)
                         } else if let minutes = info.minutes {
                             Text("· \(minutes) min")
+                        }
+                        if let category, showsCategory || info.categorySuggested == true {
+                            CategoryTag(category: category, suggested: info.categorySuggested == true)
                         }
                     }
                     Spacer(minLength: 6)

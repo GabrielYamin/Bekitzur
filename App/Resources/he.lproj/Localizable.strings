@@ -15,6 +15,7 @@
 "%@×" = "%@×";
 "%@…" = "%@…";
 "%lld" = "%lld";
+"%lld Conversations without a category" = "%lld שיחות בלי קטגוריה";
 "%lld corrected" = "תוקנו: %lld";
 "%lld marked wrong" = "סומנו כשגויים: %lld";
 "%lld min" = "%lld דק׳";
@@ -25,6 +26,7 @@
 "%lld people at once" = "%lld אנשים בבת אחת";
 "%lld s" = "%lld שנ׳";
 "%lld words selected. Right-click them to say what was said, who said it, or to mark them wrong." = "%lld מילים נבחרו. לחיצה ימנית עליהן מאפשרת לומר מה נאמר, מי אמר, או לסמן אותן כשגויות.";
+"1 Conversation without a category" = "שיחה אחת בלי קטגוריה";
 "A Conversation shows when everyone picked in People is in it and the search is in its title, Notes, or Transcript." = "שיחה מוצגת כשכל מי שנבחר באנשים משתתף בה, ומה שחיפשתם מופיע בכותרת, בסיכום או בתמלול שלה.";
 "A downloaded model didn't match its checksum, so it was deleted." = "מודל שהורד לא עבר את בדיקת התקינות, ולכן הוא נמחק.";
 "A new version of %@ is ready to download (%@)." = "גרסה חדשה של %@ מוכנה להורדה (%@).";
@@ -37,6 +39,7 @@
 "Action Item · %@" = "משימה · %@";
 "Action Items" = "משימות";
 "Add" = "הוספה";
+"Add a Category" = "הוספת קטגוריה";
 "Add a Decision" = "הוספת החלטה";
 "Add a Note" = "הוספת הערה";
 "Add a due date" = "הוספת תאריך יעד";
@@ -53,6 +56,7 @@
 "Added an Open Question: %@" = "נוספה שאלה פתוחה: %@";
 "Added to %@, from its next chat." = "נוסף ל-%@, החל מהצ׳אט הבא שלו.";
 "All Action Items are done. Delete this Conversation?" = "כל המשימות בוצעו. למחוק את השיחה הזו?";
+"All Conversations" = "כל השיחות";
 "Allow…" = "מתן הרשאה…";
 "App language" = "שפת היישום";
 "Ask about what was said, or ask to change the Notes. Answers come only from the Transcript and the Notes, with the lines they're based on, and you'll be told when they don't say. To use another Conversation's Notes, name it, like “my meeting with Dana last week”, or pick it from the menu beside the message box." = "אפשר לשאול על מה שנאמר, או לבקש לשנות את הסיכום. התשובות מגיעות רק מהתמלול ומהסיכום, עם השורות שעליהן הן מבוססות. כשאין בהם תשובה, זה ייאמר במפורש. כדי להיעזר בסיכום של שיחה אחרת, אפשר לציין אותה, למשל “הפגישה שלי עם דנה בשבוע שעבר”, או לבחור אותה מהתפריט שליד תיבת ההודעה.";
@@ -94,10 +98,13 @@
 "Bekitzur restarts to finish. Your Conversations and settings stay." = "בקיצור יופעל מחדש כדי לסיים. השיחות וההגדרות שלך נשמרות.";
 "Bekitzur separated these voices; listen to check" = "בקיצור הפריד את הקולות האלה; כדאי להאזין כדי לבדוק";
 "Bekitzur stopped recording the call in %@ and is writing the Notes." = "בקיצור הפסיק להקליט את השיחה ב-%@ וכותב את הסיכום.";
+"Bekitzur suggested this category; keep it, or pick another" = "בקיצור הציע את הקטגוריה הזו; אפשר לאשר אותה או לבחור אחרת";
+"Bekitzur suggests a category for each, from its title and Notes" = "בקיצור מציע קטגוריה לכל אחת, לפי הכותרת והסיכום שלה";
 "Bekitzur switches once it restarts, after it's done recording and processing." = "בקיצור יעבור לשפה הזו כשיופעל מחדש, אחרי שיסיים להקליט ולעבד.";
 "Bekitzur switches once it restarts." = "בקיצור יעבור לשפה הזו כשיופעל מחדש.";
 "Bekitzur writes Notes in this language, whatever language the Conversation is in. Notes it wrote before stay as they are; to write a Conversation's Notes in this language, choose Write Notes again in the Conversation's menu." = "בקיצור כותב סיכומים בשפה הזו, לא משנה באיזו שפה השיחה. סיכומים שהוא כתב קודם נשארים כמו שהם; כדי לכתוב את הסיכום של שיחה בשפה הזו, אפשר לבחור ״כתיבת הסיכום מחדש״ בתפריט של השיחה.";
 "Bekitzur's notifications work" = "העדכונים של בקיצור עובדים";
+"Blue" = "כחול";
 "Bring in another Conversation's Notes" = "הוספת הסיכום של שיחה אחרת";
 "Can't convert %@: %@" = "לא ניתן להמיר את %@: %@";
 "Can't create a language model context" = "לא ניתן ליצור context למודל השפה";
@@ -105,6 +112,11 @@
 "Can't load the speech model at %@" = "לא ניתן לטעון את מודל הדיבור מ-%@";
 "Can't read audio from %@" = "לא ניתן לקרוא שמע מ-%@";
 "Cancel" = "ביטול";
+"Categories" = "קטגוריות";
+"Categorize" = "סיווג";
+"Categorizing %lld of %lld…" = "מסווג %lld מתוך %lld…";
+"Categorizing takes Bekitzur's language model, which isn't downloaded yet" = "הסיווג צריך את מודל השפה של בקיצור, שעדיין לא הורד";
+"Category" = "קטגוריה";
 "Change" = "שינוי";
 "Change the Notes: the title, summary, and each item" = "עריכת הסיכום: הכותרת, התקציר וכל פריט";
 "Changed a Decision: %@" = "שונתה החלטה: %@";
@@ -124,6 +136,7 @@
 "Choose recordings, or Conversations exported from Bekitzur." = "בחירת הקלטות, או שיחות שיוצאו מבקיצור.";
 "Clear Selection" = "ניקוי הבחירה";
 "Click a word to mark it wrong, or drag across words to select several. Right-click a word or a speaker to say what was said, or who said it. F marks the word just played, and ⌘F finds words." = "לחיצה על מילה מסמנת אותה כשגויה, וגרירה על פני מילים בוחרת כמה. לחיצה ימנית על מילה או על דובר מאפשרת לומר מה נאמר או מי אמר. F מסמן את המילה שנוגנה עכשיו, ו-⌘F מחפש מילים.";
+"Color" = "צבע";
 "Connect an AI app" = "חיבור אפליקציית AI";
 "Conversation" = "שיחה";
 "Conversations with" = "שיחות עם";
@@ -145,6 +158,7 @@
 "Couldn't save the Action Item: %@" = "לא ניתן היה לשמור את המשימה: %@";
 "Couldn't save the Notes: %@" = "לא ניתן היה לשמור את הסיכום: %@";
 "Couldn't save the Vocabulary: %@" = "לא ניתן היה לשמור את המונחים: %@";
+"Couldn't save the categories: %@" = "לא ניתן היה לשמור את הקטגוריות: %@";
 "Couldn't save the chat: %@" = "לא ניתן היה לשמור את הצ׳אט: %@";
 "Couldn't save the marks: %@" = "לא ניתן היה לשמור את הסימונים: %@";
 "Couldn't save the name: %@" = "לא ניתן היה לשמור את השם: %@";
@@ -158,6 +172,8 @@
 "Delete" = "מחיקה";
 "Delete Bekitzur?" = "למחוק את בקיצור?";
 "Delete Bekitzur…" = "מחיקת בקיצור…";
+"Delete Category" = "מחיקת הקטגוריה";
+"Delete Category…" = "מחיקת הקטגוריה…";
 "Delete Note" = "מחיקת ההערה";
 "Delete Only the App" = "מחיקת היישום בלבד";
 "Delete with Everything" = "מחיקה עם הכול";
@@ -184,6 +200,7 @@
 "Edit Note…" = "עריכת ההערה…";
 "English" = "אנגלית";
 "English speech model" = "מודל דיבור באנגלית";
+"Every Conversation has a category" = "לכל השיחות יש קטגוריה";
 "Everything runs on this Mac." = "הכול רץ על ה-Mac הזה.";
 "Everything runs on this Mac. An hour-long Conversation takes a few minutes." = "הכול רץ על ה-Mac הזה. שיחה של שעה לוקחת כמה דקות.";
 "Export" = "ייצוא";
@@ -198,6 +215,8 @@
 "Forward 15 seconds" = "15 שניות קדימה";
 "From your note" = "מההערה שלך";
 "From “%@” · %@" = "מתוך “%@” · %@";
+"Gray" = "אפור";
+"Green" = "ירוק";
 "Hebrew" = "עברית";
 "Hebrew speech model" = "מודל דיבור בעברית";
 "Hugging Face answered with HTTP %lld." = "Hugging Face ענה עם HTTP %lld.";
@@ -216,9 +235,13 @@
 "It holds your Conversations, with their recordings, Transcripts, and Notes, your voiceprints and vocabulary, and the models. All of it stays on this Mac, unless you let AI apps use your Conversations." = "היא מכילה את השיחות שלך, עם ההקלטות, התמלולים והסיכומים שלהן, את טביעות הקול והמונחים שלך, ואת המודלים. הכול נשאר ב-Mac הזה, אלא אם מאפשרים לאפליקציות AI להשתמש בשיחות שלך.";
 "It isn't a Conversation exported from Bekitzur." = "זו לא שיחה שיוצאה מבקיצור.";
 "It tells Hebrew from English by the first half minute of speech. If it gets one wrong, choose Transcribe again as… in the Conversation's menu." = "הוא מבחין בין עברית לאנגלית לפי חצי הדקה הראשונה של הדיבור. אם הוא טועה, אפשר לבחור ״תמלול מחדש ב…״ בתפריט של השיחה.";
+"Its Conversations stay, without a category." = "השיחות שבה יישארו, בלי קטגוריה.";
 "Its recording, Transcript, and Notes are deleted from this Mac. This can't be undone." = "ההקלטה, התמלול והסיכום שלה יימחקו מה-Mac הזה. אי אפשר לבטל את זה.";
 "Its speech models take %@, and your Conversations, voiceprints, and settings stay on this Mac for when you install Bekitzur again, unless you move them to the Trash too. You can put back what's in the Trash until you empty it." = "מודלי הדיבור שלו תופסים %@, והשיחות, טביעות הקול וההגדרות שלך נשארים ב-Mac הזה למקרה שתתקינו את בקיצור שוב, אלא אם תעבירו גם אותם לפח. אפשר להחזיר את מה שבפח עד שמרוקנים אותו.";
+"Keep" = "אישור";
+"Keep %@" = "אישור %@";
 "Keep Everything" = "השארת הכול";
+"Keep the suggested category" = "אישור הקטגוריה המוצעת";
 "Language" = "שפה";
 "Language model" = "מודל שפה";
 "Later" = "מאוחר יותר";
@@ -253,11 +276,15 @@
 "Moves the app to the Trash, with its speech models or all its data if you choose, and quits. Dragging the app to the Trash does the same." = "מעביר את היישום לפח, עם מודלי הדיבור שלו או עם כל הנתונים שלו אם תבחרו, ונסגר. גרירת היישום לפח עושה את אותו הדבר.";
 "Name" = "שם";
 "New" = "חדש";
+"New Category" = "קטגוריה חדשה";
+"New Category…" = "קטגוריה חדשה…";
 "New in Settings" = "חדש בהגדרות";
 "New models are ready to download (%@)." = "מודלים חדשים מוכנים להורדה (%@).";
 "New term" = "מונח חדש";
 "Next match (⌘G)" = "התוצאה הבאה (⌘G)";
 "No" = "לא";
+"No Category" = "ללא קטגוריה";
+"No Conversations in this category" = "אין שיחות בקטגוריה הזו";
 "No Conversations yet" = "עוד אין שיחות";
 "No Decisions, Action Items, or Open Questions in this Conversation." = "אין בשיחה הזו החלטות, משימות או שאלות פתוחות.";
 "No Owner" = "ללא אחראי";
@@ -297,13 +324,16 @@
 "Open Question · %@" = "שאלה פתוחה · %@";
 "Open Questions" = "שאלות פתוחות";
 "Open Settings" = "פתיחת ההגדרות";
+"Orange" = "כתום";
 "Past that, the model starts missing what's in the Transcript." = "מעבר לזה, המודל מתחיל לפספס דברים שבתמלול.";
 "Paste it into the AI app's MCP servers: ~/.cursor/mcp.json for Cursor, or Settings → Developer → Edit Config for Claude. Claude Code adds it with: claude mcp add bekitzur -- \"%@\" --mcp" = "יש להדביק אותה בשרתי ה-MCP של אפליקציית ה-AI: ‏~/.cursor/mcp.json ב-Cursor, או Settings → Developer → Edit Config ב-Claude. ב-Claude Code מוסיפים אותה כך: claude mcp add bekitzur -- \"%@\" --mcp";
 "Pause" = "השהיה";
 "People" = "אנשים";
 "People who spoke" = "אנשים שדיברו";
 "People who spoke:" = "אנשים שדיברו:";
+"Pick a Conversation's category on its page, or right-click it in the list." = "אפשר לבחור קטגוריה לשיחה בעמוד שלה, או בלחיצה ימנית עליה ברשימה.";
 "Pick a day" = "בחירת יום";
+"Pink" = "ורוד";
 "Play" = "ניגון";
 "Play from here" = "ניגון מכאן";
 "Play or pause" = "ניגון או השהיה";
@@ -314,6 +344,7 @@
 "Processing" = "מעבד";
 "Processing…" = "מעבד…";
 "Project" = "פרויקט";
+"Purple" = "סגול";
 "Quick note shortcut" = "קיצור מקשים להערה מהירה";
 "Quit" = "יציאה";
 "Read the Conversations folder again, for Conversations added or changed outside Bekitzur (⌘R)" = "קריאה מחדש של תיקיית השיחות, לשיחות שנוספו או השתנו מחוץ לבקיצור (⌘R)";
@@ -335,6 +366,7 @@
 "Recording your call" = "מקליט את השיחה שלך";
 "Recording, keep reading…" = "מקליט, אפשר להמשיך לקרוא…";
 "Recording…" = "מקליט…";
+"Red" = "אדום";
 "Remove" = "הסרה";
 "Removed a Decision: %@" = "הוסרה החלטה: %@";
 "Removed an Action Item: %@" = "הוסרה משימה: %@";
@@ -394,10 +426,13 @@
 "Stop searching" = "הפסקת החיפוש";
 "Storage" = "אחסון";
 "Suggest recording calls" = "הצעה להקליט שיחות";
+"Suggested" = "מוצעת";
+"Suggested by Bekitzur" = "הצעה של בקיצור";
 "Summary" = "תקציר";
 "Take the mark off" = "הסרת הסימון";
 "Take the marks off" = "הסרת הסימונים";
 "Take the wrong-speaker mark off" = "הסרת הסימון של דובר שגוי";
+"Teal" = "טורקיז";
 "The Notes are as they were: the chat couldn't make that change. Try saying exactly what the item should say." = "הסיכום נשאר כמו שהיה: הצ׳אט לא הצליח לבצע את השינוי. כדאי לכתוב בדיוק מה הפריט צריך לומר.";
 "The Notes changed while the chat was replying, so it didn't change them." = "הסיכום השתנה בזמן שהצ׳אט ענה, ולכן הוא לא שינה אותו.";
 "The Notes file is missing" = "קובץ הסיכום חסר";
@@ -443,6 +478,7 @@
 "Type a note. # makes a heading, and [ ] something to do." = "אפשר לכתוב כאן הערה. כותרת מתחילה ב-#, ומשהו לעשות ב-[ ].";
 "Type the shortcut" = "יש להקליד את הקיצור";
 "Type what was said…" = "הקלדת מה שנאמר…";
+"Uncategorized" = "ללא קטגוריה";
 "Undo" = "ביטול השינוי";
 "Undone" = "השינוי בוטל";
 "Update Notes" = "עדכון הסיכום";
@@ -453,6 +489,7 @@
 "Voice separation model" = "מודל הפרדת קולות";
 "Waiting" = "ממתין";
 "Waiting for the models" = "ממתין למודלים";
+"What kind of Conversation this is" = "איזה סוג של שיחה זו";
 "What people said over each other comes into the Transcript when it's done; everything else is ready." = "מה שאנשים אמרו זה על זה ייכנס לתמלול כשזה יסתיים; כל השאר מוכן.";
 "What to do" = "מה צריך לעשות";
 "What was decided" = "מה הוחלט";
@@ -473,6 +510,7 @@
 "Write Notes again" = "כתיבת הסיכום מחדש";
 "Writing Notes" = "כותב סיכום";
 "Wrong speaker" = "דובר שגוי";
+"Yellow" = "צהוב";
 "Yes" = "כן";
 "Yesterday" = "אתמול";
 "You've changed your notes since the Notes were written." = "שינית את ההערות שלך מאז שהסיכום נכתב.";

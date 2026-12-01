@@ -69,6 +69,9 @@ struct ConversationDetail: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            if info.status == .unreviewed || info.status == .reviewed {
+                CategoryChip(model: model, info: info).padding(.top, 2)
+            }
             if isSeparating {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)

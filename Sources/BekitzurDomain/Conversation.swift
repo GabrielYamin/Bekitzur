@@ -34,6 +34,10 @@ public struct ConversationInfo: Codable, Identifiable, Sendable, Hashable {
     public var systemAudioDelays: [TrackDelay]?
     /// People who talked at once are still to be separated, which happens after the Notes are written.
     public var separating: Bool?
+    /// Its `ConversationCategory`, by ID; nil without one.
+    public var category: UUID?
+    /// The category is Bekitzur's suggestion, which the user hasn't kept or changed yet.
+    public var categorySuggested: Bool?
 
     public init(id: String, startedAt: Date, language: ConversationLanguage? = nil, status: ConversationStatus) {
         self.id = id

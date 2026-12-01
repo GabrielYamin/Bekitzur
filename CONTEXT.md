@@ -71,3 +71,9 @@ The user's pass over a processed Conversation to name Speakers and approve or ed
 
 **Unreviewed**:
 A processed Conversation whose Review isn't done yet.
+
+### Organizing
+
+**Category**:
+A broad kind of Conversation from the user's own list, such as Customer calls or Interviews; a Conversation has one or none. Bekitzur suggests one from the list, which stays a suggestion until the user keeps or changes it. The list is the user's own, so an exported Conversation leaves its Category out.
+_Avoid_: Tag, label, folder, project

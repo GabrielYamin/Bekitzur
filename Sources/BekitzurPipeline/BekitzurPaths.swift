@@ -8,6 +8,7 @@ public enum BekitzurPaths {
     public static let conversations = appSupport.appending(path: "Conversations")
     public static let voiceprints = appSupport.appending(path: "voiceprints.json")
     public static let vocabulary = appSupport.appending(path: "vocabulary.json")
+    public static let categories = appSupport.appending(path: "categories.json")
     public static let modelStore = ModelStore(folder: models)
 
     public static var languageModel: URL { model(.languageModel) }

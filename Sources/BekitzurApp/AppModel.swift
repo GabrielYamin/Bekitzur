@@ -40,6 +40,14 @@ final class AppModel {
     /// The list's People menu and search.
     var filter = ConversationFilter()
     @ObservationIgnored private var indexing: Task<Void, Never>?
+    /// The user's categories, in their order.
+    private(set) var categories: [ConversationCategory] = []
+    /// What the list shows, picked in the categories column.
+    var categoryFilter = CategoryFilter.all
+    /// How many Conversations Categorize has gone through, of how many, while it runs.
+    private(set) var categorizing: (done: Int, total: Int)?
+    @ObservationIgnored private var categorizeTask: Task<Void, Never>?
+    @ObservationIgnored private let categoryStore = CategoryStore(url: BekitzurPaths.categories)
     /// What the user marked in each Transcript while listening back.
     private(set) var flags: [String: TranscriptFlags] = [:]
     /// The user's own English terms and the spellings their corrections taught.
@@ -297,6 +305,7 @@ final class AppModel {
         showsPill = UserDefaults.standard.object(forKey: "showsPill") as? Bool ?? true
         quickNoteShortcut = UserDefaults.standard.data(forKey: "quickNoteShortcut").flatMap { try? JSONDecoder().decode(KeyShortcut.self, from: $0) } ?? .quickNote
         vocabulary = VocabularyStore(url: BekitzurPaths.vocabulary).load()
+        categories = CategoryStore(url: BekitzurPaths.categories).load()
         try? FileManager.default.createDirectory(at: BekitzurPaths.conversations, withIntermediateDirectories: true)
         conversations = library.all()
         reloadPeople()
@@ -1427,6 +1436,10 @@ final class AppModel {
         let yourNotes: @Sendable () -> [UserNote] = { library.yourNotes(for: id) }
         let name = userName.trimmingCharacters(in: .whitespacesAndNewlines)
         let user = name.isEmpty ? nil : name
+        let categoryStore = self.categoryStore
+        let category = categories.of(info) != nil ? nil : CategoryChoice(names: { categoryStore.load().map(\.name) }) { picked in
+            Task { @MainActor in AppModel.shared.suggestCategory(picked, for: id) }
+        }
         Task {
             // The chat's copy of the language model goes first, once a reply it's writing is done: two copies don't fit
             // a 32 GB Mac.
@@ -1444,7 +1457,8 @@ final class AppModel {
                         language: notesOnly.transcript.language,
                         notesLanguage: notesLanguage,
                         yourNotes: yourNotes,
-                        user: user
+                        user: user,
+                        category: category
                     ) { step in
                         Task { @MainActor in
                             AppModel.shared.update(id) { if $0.status == .processing { $0.step = step.rawValue } }
@@ -1468,7 +1482,8 @@ final class AppModel {
                         salvage: salvage,
                         flags: flags,
                         yourNotes: yourNotes,
-                        user: user
+                        user: user,
+                        category: category
                     ) { step in
                         AppLog.write(String(format: "%@: %@ (%.0f s)", id, step.rawValue, Date().timeIntervalSince(started)))
                         Task { @MainActor in
@@ -1528,6 +1543,7 @@ final class AppModel {
         notesLanguage: ConversationLanguage,
         yourNotes: @escaping @Sendable () -> [UserNote],
         user: String?,
+        category: CategoryChoice?,
         progress: @escaping @Sendable (ProcessingStep) -> Void
     ) async throws -> ProcessedConversation {
         try ConversationProcessor.rewriteNotes(
@@ -1539,7 +1555,8 @@ final class AppModel {
             notesLanguage: notesLanguage,
             progress: progress,
             yourNotes: yourNotes,
-            user: user
+            user: user,
+            category: category
         )
     }
 
@@ -1570,6 +1587,7 @@ final class AppModel {
         flags: TranscriptFlags,
         yourNotes: @escaping @Sendable () -> [UserNote],
         user: String?,
+        category: CategoryChoice?,
         progress: @escaping @Sendable (ProcessingStep) -> Void
     ) async throws -> (result: ProcessedConversation, warning: String?, measuredDelay: Double?, measuredDelays: [TrackDelay]?) {
         for track in RecordingFiles.unfinished(in: folder) {
@@ -1596,7 +1614,8 @@ final class AppModel {
                 notesLanguage: notesLanguage,
                 progress: progress,
                 yourNotes: yourNotes,
-                user: user
+                user: user,
+                category: category
             )
             let minutes = Int(((salvage.segments.last?.end ?? 0) / 60).rounded(.up))
             return (result, NotesWarning.liveTranscriptOnly(minutes: minutes).saved, nil, nil)
@@ -1638,7 +1657,8 @@ final class AppModel {
             vocabulary: VocabularyStore(url: BekitzurPaths.vocabulary).load(),
             progress: progress,
             yourNotes: yourNotes,
-            user: user
+            user: user,
+            category: category
         )
         let silent = Set(audio.silentTracks.map { $0.deletingPathExtension().lastPathComponent })
         var warning: NotesWarning?
@@ -1906,6 +1926,129 @@ final class AppModel {
             content.body = title
             try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
         }
+    }
+
+    // MARK: Categories
+
+    /// A new category, under a name none has, saved at once for the user to rename.
+    @discardableResult
+    func addCategory(named name: String? = nil) -> ConversationCategory {
+        let category = ConversationCategory(name: categories.freeName(name ?? String(localized: "New Category")), color: categories.nextColor)
+        categories.append(category)
+        saveCategories()
+        return category
+    }
+
+    /// Leaves the name as it is when it's empty or another category has it.
+    func renameCategory(_ id: UUID, to name: String) {
+        guard let index = categories.firstIndex(where: { $0.id == id }), let name = categories.usableName(name, renaming: id) else { return }
+        categories[index].name = name
+        saveCategories()
+    }
+
+    func setColor(_ color: CategoryColor, of id: UUID) {
+        guard let index = categories.firstIndex(where: { $0.id == id }) else { return }
+        categories[index].color = color
+        saveCategories()
+    }
+
+    /// Its Conversations stay, without a category.
+    func deleteCategory(_ id: UUID) {
+        categories.removeAll { $0.id == id }
+        saveCategories()
+        for info in conversations where info.category == id {
+            update(info.id) {
+                $0.category = nil
+                $0.categorySuggested = nil
+            }
+        }
+        if categoryFilter == .category(id) { categoryFilter = .all }
+    }
+
+    private func saveCategories() {
+        do {
+            try categoryStore.save(categories)
+        } catch {
+            alert = String(localized: "Couldn't save the categories: \(error.localizedDescription)")
+        }
+    }
+
+    func category(of info: ConversationInfo) -> ConversationCategory? {
+        categories.of(info)
+    }
+
+    /// The user's choice, which is no longer a suggestion; nil for none.
+    func setCategory(_ id: UUID?, of conversation: String) {
+        update(conversation) {
+            $0.category = id
+            $0.categorySuggested = nil
+        }
+    }
+
+    func keepCategory(of conversation: String) {
+        update(conversation) { $0.categorySuggested = nil }
+    }
+
+    /// Bekitzur's pick, as a suggestion, for a Conversation still without a category.
+    private func suggestCategory(_ name: String?, for id: String) {
+        guard let name, let category = categories.named(name), let info = conversations.first(where: { $0.id == id }), categories.of(info) == nil else { return }
+        update(id) {
+            $0.category = category.id
+            $0.categorySuggested = true
+        }
+    }
+
+    /// The Conversations Categorize would suggest a category for: those with Notes and without a category.
+    var toCategorize: [ConversationInfo] {
+        conversations.filter { ($0.status == .unreviewed || $0.status == .reviewed) && categories.of($0) == nil }
+    }
+
+    var canCategorize: Bool {
+        !categories.isEmpty && BekitzurPaths.modelStore.usable([.languageModel])
+    }
+
+    /// Suggests a category for each Conversation without one, from its title and Notes, one at a time with the model loaded
+    /// once. What it picks comes in as a suggestion; one it can't place stays without a category.
+    func categorize() {
+        guard categorizeTask == nil, canCategorize else { return }
+        let ids = toCategorize.map(\.id)
+        guard !ids.isEmpty else { return }
+        categorizing = (0, ids.count)
+        AppLog.write("Categorizing \(ids.count) Conversations")
+        let started = Date()
+        let library = self.library
+        categorizeTask = Task { [weak self] in
+            var placed = 0
+            for (index, id) in ids.enumerated() {
+                guard let self, !Task.isCancelled else { break }
+                // Processing loads its own copy of the language model, and two don't fit a 32 GB Mac.
+                if self.processingID != nil || !self.waiting.isEmpty {
+                    await self.assistant.unloadPicker()
+                    while self.processingID != nil || !self.waiting.isEmpty, !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(2))
+                    }
+                }
+                if let info = self.conversations.first(where: { $0.id == id }), self.categories.of(info) == nil, !Task.isCancelled,
+                   let result = await Task.detached(operation: { library.result(for: id) }).value {
+                    let picked = (try? await self.assistant.category(
+                        for: info.title ?? result.notes.title, notes: result.notes, turns: result.turns, among: self.categories.map(\.name)
+                    )) ?? nil
+                    self.suggestCategory(picked, for: id)
+                    if self.conversations.first(where: { $0.id == id })?.categorySuggested == true { placed += 1 }
+                }
+                self.categorizing = (index + 1, ids.count)
+            }
+            AppLog.write(String(format: "Categorized %d of %d Conversations in %.0f s", placed, ids.count, Date().timeIntervalSince(started)))
+            self?.categorizing = nil
+            self?.categorizeTask = nil
+            // The model takes about 16 GB; it stays loaded for a while, not for good.
+            try? await Task.sleep(for: .seconds(300))
+            await self?.assistant.unload(ifIdleFor: 290)
+        }
+    }
+
+    func stopCategorizing() {
+        categorizeTask?.cancel()
     }
 
     // MARK: Review

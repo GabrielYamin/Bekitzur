@@ -38,6 +38,9 @@ struct NotesCommand: AsyncParsableCommand {
     @Option(help: "Who wrote the notes, as the Transcript names them, for notes that say \"I\".")
     var user: String?
 
+    @Option(parsing: .upToNextOption, help: "Categories to pick the one the Conversation belongs to once its Notes are written, like \"Customer calls\" \"Team meetings\".")
+    var categories: [String] = []
+
     func run() async throws {
         let (turns, header) = try loadTurns(URL(filePath: input))
         guard let day = (date ?? header.date).flatMap(parseDay) else {
@@ -51,6 +54,9 @@ struct NotesCommand: AsyncParsableCommand {
         try output(notes, completion: completion, json: json)
         if let draft { try writeJSON(draftNotes, to: draft) }
         log(String(format: "Draft and check: %.1f s, in a %d-token context", Date().timeIntervalSince(started), model.contextSize))
+        if !categories.isEmpty {
+            print("Category: \(CategoryPicker(model: model).category(title: notes.title, notes: notes, turns: turns, among: categories) ?? "none")")
+        }
     }
 }
 

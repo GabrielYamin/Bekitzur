@@ -118,7 +118,7 @@ public struct ConversationLibrary: Sendable {
         try FileManager.default.removeItem(at: folder(for: id))
     }
 
-    private func write(_ value: some Encodable, to url: URL) throws {
+    func write(_ value: some Encodable, to url: URL) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
