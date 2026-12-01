@@ -1443,7 +1443,11 @@ final class AppModel {
         let user = name.isEmpty ? nil : name
         let categoryStore = self.categoryStore
         let category = categories.of(info) != nil ? nil : CategoryChoice(names: { categoryStore.load().map(\.name) }) { picked in
-            Task { @MainActor in AppModel.shared.suggestCategory(picked, for: id) }
+            Task { @MainActor in
+                // Not which one: the log goes along when asking for help.
+                AppLog.write("\(id): \(picked == nil ? "none of the categories fits" : "a category suggested")")
+                AppModel.shared.suggestCategory(picked, for: id)
+            }
         }
         Task {
             // The chat's copy of the language model goes first, once a reply it's writing is done: two copies don't fit
