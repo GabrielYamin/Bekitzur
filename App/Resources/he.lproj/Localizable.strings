@@ -15,6 +15,7 @@
 "%@×" = "%@×";
 "%@…" = "%@…";
 "%lld" = "%lld";
+"%lld Conversations" = "%lld שיחות";
 "%lld Conversations without a category" = "%lld שיחות בלי קטגוריה";
 "%lld corrected" = "תוקנו: %lld";
 "%lld marked wrong" = "סומנו כשגויים: %lld";
@@ -39,6 +40,7 @@
 "Action Item · %@" = "משימה · %@";
 "Action Items" = "משימות";
 "Add" = "הוספה";
+"Add Categories" = "הוספת הקטגוריות";
 "Add a Category" = "הוספת קטגוריה";
 "Add a Decision" = "הוספת החלטה";
 "Add a Note" = "הוספת הערה";
@@ -68,6 +70,7 @@
 "Bekitzur %@ is available." = "בקיצור %@ זמין.";
 "Bekitzur Settings" = "הגדרות בקיצור";
 "Bekitzur added this for a note you wrote while recording" = "בקיצור הוסיף את זה בגלל הערה שכתבת בזמן ההקלטה";
+"Bekitzur can suggest categories from what your Conversations are about." = "בקיצור יכול להציע קטגוריות לפי מה שהשיחות שלך עוסקות בו.";
 "Bekitzur can't hear your microphone" = "בקיצור לא שומע את המיקרופון שלך";
 "Bekitzur can't replace itself in %@. Install the new version with install.sh instead." = "בקיצור לא יכול להחליף את עצמו ב-%@. במקום זה אפשר להתקין את הגרסה החדשה עם install.sh.";
 "Bekitzur checks for a new version when it opens and every few hours, and asks before installing it." = "בקיצור בודק אם יש גרסה חדשה כשהוא נפתח וכל כמה שעות, ושואל לפני שהוא מתקין אותה.";
@@ -165,6 +168,7 @@
 "Couldn't save the title: %@" = "לא ניתן היה לשמור את הכותרת: %@";
 "Couldn't save what people said at once: %@" = "לא ניתן היה לשמור את מה שאנשים אמרו בבת אחת: %@";
 "Couldn't start recording: %@" = "לא ניתן היה להתחיל להקליט: %@";
+"Couldn't suggest categories: %@" = "לא ניתן היה להציע קטגוריות: %@";
 "Couldn't write Notes" = "לא ניתן היה לכתוב סיכום";
 "Data folder" = "תיקיית הנתונים";
 "Decision · %@" = "החלטה · %@";
@@ -213,6 +217,7 @@
 "Follow" = "מעקב";
 "Forget" = "לשכוח";
 "Forward 15 seconds" = "15 שניות קדימה";
+"From what your Conversations are mostly about. Once they're added, Bekitzur suggests one for each Conversation without a category." = "לפי מה שהשיחות שלך עוסקות בו בעיקר. אחרי שיתווספו, בקיצור יציע אחת לכל שיחה בלי קטגוריה.";
 "From your note" = "מההערה שלך";
 "From “%@” · %@" = "מתוך “%@” · %@";
 "Gray" = "אפור";
@@ -300,6 +305,7 @@
 "No sound is coming from %@, even after starting it again. Your voice isn't being recorded." = "לא מגיע קול מ-%@, גם אחרי הפעלה מחדש. הקול שלך לא מוקלט.";
 "No sound is coming from %@." = "לא מגיע קול מ-%@.";
 "No sound is coming from %@. Click to choose another microphone." = "לא מגיע קול מ-%@. אפשר ללחוץ כדי לבחור מיקרופון אחר.";
+"No subject comes up often enough yet to suggest a category for it." = "אף נושא עדיין לא חוזר מספיק פעמים כדי להציע לו קטגוריה.";
 "No time" = "ללא שעה";
 "None of your other Conversations fits that. You can pick it from the menu beside the message box." = "אף אחת מהשיחות האחרות שלך לא מתאימה. אפשר לבחור את השיחה מהתפריט שליד תיבת ההודעה.";
 "Not downloaded, %@" = "לא הורד, %@";
@@ -349,6 +355,7 @@
 "Quit" = "יציאה";
 "Read the Conversations folder again, for Conversations added or changed outside Bekitzur (⌘R)" = "קריאה מחדש של תיקיית השיחות, לשיחות שנוספו או השתנו מחוץ לבקיצור (⌘R)";
 "Read the paragraph below aloud for 30 seconds so Bekitzur knows your voice." = "כדאי להקריא בקול את הפסקה שלמטה במשך 30 שניות כדי שבקיצור יכיר את הקול שלך.";
+"Reading what your Conversations are about…" = "קורא במה עוסקות השיחות שלך…";
 "Recent" = "אחרונות";
 "Recognized by voice" = "זוהה לפי הקול";
 "Recognizing speakers" = "מזהה דוברים";
@@ -425,9 +432,13 @@
 "Stop recording and write the Notes" = "עצירת ההקלטה וכתיבת הסיכום";
 "Stop searching" = "הפסקת החיפוש";
 "Storage" = "אחסון";
+"Suggest Categories…" = "הצעת קטגוריות…";
+"Suggest categories from what your Conversations are about" = "הצעת קטגוריות לפי מה שהשיחות שלך עוסקות בו";
 "Suggest recording calls" = "הצעה להקליט שיחות";
 "Suggested" = "מוצעת";
+"Suggested Categories" = "קטגוריות מוצעות";
 "Suggested by Bekitzur" = "הצעה של בקיצור";
+"Suggesting categories takes Bekitzur's language model and Conversations with Notes" = "הצעת קטגוריות צריכה את מודל השפה של בקיצור ושיחות עם סיכום";
 "Summary" = "תקציר";
 "Take the mark off" = "הסרת הסימון";
 "Take the marks off" = "הסרת הסימונים";

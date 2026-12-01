@@ -4,6 +4,7 @@ import BekitzurCapture
 import BekitzurDomain
 import BekitzurLibrary
 import BekitzurModels
+import BekitzurNotes
 import BekitzurPipeline
 import BekitzurSpeakers
 import BekitzurUpdates
@@ -47,6 +48,10 @@ final class AppModel {
     /// How many Conversations Categorize has gone through, of how many, while it runs.
     private(set) var categorizing: (done: Int, total: Int)?
     @ObservationIgnored private var categorizeTask: Task<Void, Never>?
+    /// Categories Bekitzur suggests from what the Conversations are about, for the user to pick from; nil when it isn't
+    /// suggesting any.
+    private(set) var categorySuggestions: CategorySuggestions?
+    @ObservationIgnored private var suggestTask: Task<Void, Never>?
     @ObservationIgnored private let categoryStore = CategoryStore(url: BekitzurPaths.categories)
     /// What the user marked in each Transcript while listening back.
     private(set) var flags: [String: TranscriptFlags] = [:]
@@ -1989,18 +1994,37 @@ final class AppModel {
         update(conversation) { $0.categorySuggested = nil }
     }
 
-    /// Bekitzur's pick, as a suggestion, for a Conversation still without a category.
-    private func suggestCategory(_ name: String?, for id: String) {
-        guard let name, let category = categories.named(name), let info = conversations.first(where: { $0.id == id }), categories.of(info) == nil else { return }
+    /// Bekitzur's pick, as a suggestion, for a Conversation still without a category. Re-checking, it replaces a category
+    /// that's still only a suggestion, and none fitting any longer takes that away.
+    private func suggestCategory(_ name: String?, for id: String, rechecking: Bool = false) {
+        guard let info = conversations.first(where: { $0.id == id }), awaitsCategory(info, rechecking: rechecking) else { return }
+        guard let name, let category = categories.named(name) else {
+            if categories.of(info) != nil {
+                update(id) {
+                    $0.category = nil
+                    $0.categorySuggested = nil
+                }
+            }
+            return
+        }
         update(id) {
             $0.category = category.id
             $0.categorySuggested = true
         }
     }
 
+    /// Without a category or, re-checking once there are more categories, with only Bekitzur's suggestion.
+    private func awaitsCategory(_ info: ConversationInfo, rechecking: Bool) -> Bool {
+        categories.of(info) == nil || (rechecking && info.categorySuggested == true)
+    }
+
+    private func awaitingCategory(rechecking: Bool) -> [ConversationInfo] {
+        conversations.filter { ($0.status == .unreviewed || $0.status == .reviewed) && awaitsCategory($0, rechecking: rechecking) }
+    }
+
     /// The Conversations Categorize would suggest a category for: those with Notes and without a category.
     var toCategorize: [ConversationInfo] {
-        conversations.filter { ($0.status == .unreviewed || $0.status == .reviewed) && categories.of($0) == nil }
+        awaitingCategory(rechecking: false)
     }
 
     var canCategorize: Bool {
@@ -2009,9 +2033,10 @@ final class AppModel {
 
     /// Suggests a category for each Conversation without one, from its title and Notes, one at a time with the model loaded
     /// once. What it picks comes in as a suggestion; one it can't place stays without a category.
-    func categorize() {
+    /// - Parameter rechecking: Also the Conversations whose category is still only a suggestion, for categories just added.
+    func categorize(rechecking: Bool = false) {
         guard categorizeTask == nil, canCategorize else { return }
-        let ids = toCategorize.map(\.id)
+        let ids = awaitingCategory(rechecking: rechecking).map(\.id)
         guard !ids.isEmpty else { return }
         categorizing = (0, ids.count)
         AppLog.write("Categorizing \(ids.count) Conversations")
@@ -2028,12 +2053,12 @@ final class AppModel {
                         try? await Task.sleep(for: .seconds(2))
                     }
                 }
-                if let info = self.conversations.first(where: { $0.id == id }), self.categories.of(info) == nil, !Task.isCancelled,
+                if let info = self.conversations.first(where: { $0.id == id }), self.awaitsCategory(info, rechecking: rechecking), !Task.isCancelled,
                    let result = await Task.detached(operation: { library.result(for: id) }).value {
                     let picked = (try? await self.assistant.category(
                         for: info.title ?? result.notes.title, notes: result.notes, turns: result.turns, among: self.categories.map(\.name)
                     )) ?? nil
-                    self.suggestCategory(picked, for: id)
+                    self.suggestCategory(picked, for: id, rechecking: rechecking)
                     if self.conversations.first(where: { $0.id == id })?.categorySuggested == true { placed += 1 }
                 }
                 self.categorizing = (index + 1, ids.count)
@@ -2049,6 +2074,68 @@ final class AppModel {
 
     func stopCategorizing() {
         categorizeTask?.cancel()
+    }
+
+    var canSuggestCategories: Bool {
+        BekitzurPaths.modelStore.usable([.languageModel]) && conversations.count { $0.status == .unreviewed || $0.status == .reviewed } >= 2
+    }
+
+    /// Suggests categories by what the Conversations are mostly about, besides the user's own, from the most recent 200,
+    /// since the model reads a line for each.
+    func suggestCategories() {
+        guard suggestTask == nil, canSuggestCategories else { return }
+        categorySuggestions = .reading
+        let recent = conversations.filter { $0.status == .unreviewed || $0.status == .reviewed }.sorted { $0.startedAt > $1.startedAt }.prefix(200)
+        let titles = recent.map { ($0.id, $0.title) }
+        let names = categories.map(\.name)
+        let language: ConversationLanguage = Bundle.main.preferredLocalizations.first?.hasPrefix("he") == true ? .hebrew : .english
+        let library = self.library
+        let assistant = self.assistant
+        let started = Date()
+        suggestTask = Task { [weak self] in
+            // Processing loads its own copy of the language model, and two don't fit a 32 GB Mac.
+            while let self, self.processingID != nil || !self.waiting.isEmpty, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+            }
+            let entries = await Task.detached {
+                titles.compactMap { id, title in
+                    library.result(for: id).map { CategorySuggester.Entry(title: title ?? $0.notes.title, notes: $0.notes, turns: $0.turns) }
+                }
+            }.value
+            guard !Task.isCancelled else { return }
+            do {
+                let suggestions = try await assistant.suggestCategories(for: entries, besides: names, in: language)
+                guard !Task.isCancelled else { return }
+                AppLog.write(String(format: "Suggested %d categories from %d Conversations in %.0f s", suggestions.count, entries.count, Date().timeIntervalSince(started)))
+                self?.categorySuggestions = .ready(suggestions.map { suggestion in
+                    SuggestedCategory(name: suggestion.name, count: suggestion.conversations.count, examples: suggestion.conversations.prefix(3).map { entries[$0].title })
+                })
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.categorySuggestions = .failed(String(localized: "Couldn't suggest categories: \(error.localizedDescription)"))
+            }
+            self?.suggestTask = nil
+            try? await Task.sleep(for: .seconds(300))
+            await assistant.unload(ifIdleFor: 290)
+        }
+    }
+
+    func stopSuggesting() {
+        suggestTask?.cancel()
+        suggestTask = nil
+        categorySuggestions = nil
+    }
+
+    /// Adds the suggestions the user kept, then suggests one of them for each Conversation without a category, and for each
+    /// whose category is still only a suggestion, since a new one may fit it better.
+    func addSuggestedCategories(_ names: [String]) {
+        categorySuggestions = nil
+        let added = names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !added.isEmpty else { return }
+        for name in added where categories.named(name) == nil {
+            addCategory(named: name)
+        }
+        categorize(rechecking: true)
     }
 
     // MARK: Review

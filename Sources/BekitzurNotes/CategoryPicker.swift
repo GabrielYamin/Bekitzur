@@ -17,7 +17,7 @@ public struct CategoryPicker {
         reply(title: title, notes: notes, turns: turns, among: categories).flatMap { Self.category(in: $0, among: categories) }
     }
 
-    /// The model's reply as it gave it, with what kind of conversation it took this one for.
+    /// The model's reply as it gave it, with what it took the conversation for.
     public func reply(title: String, notes: Notes, turns: [Turn], among categories: [String]) -> String? {
         guard !categories.isEmpty else { return nil }
         return try? model.complete(
@@ -46,17 +46,18 @@ public struct CategoryPicker {
         The user's categories:
         \(categories.map { "- \($0)" }.joined(separator: "\n"))
 
-        First say in a few English words what kind of conversation this was: who it was between, like teammates, a manager and their report, a customer, a vendor, or a candidate, and what it was for. Then give the category closest to that kind of conversation, judging by the kind of conversation and not by a word it shares with a category's name, its name exactly as written. Then say whether it fits: true if the user would sort this conversation into it, false if it's only the closest of categories that don't fit.
+        First say in a few English words what this conversation was: who it was between, like teammates, a manager and their report, a customer, a vendor, or a candidate, and what it was mostly about. Then give the category closest to it, its name exactly as written. A category can be a kind of conversation, judged by who it was between and what for, or a subject, judged by what the conversation was mostly about; either way, not by a word it shares with the category's name. Then say whether it fits: true if the user would sort this conversation into it, false if it's only the closest of categories that don't fit.
         """
     }
 
-    /// What kind of conversation it was comes first, and whether the closest category fits after it: asked for a name or
-    /// null straight away, the model never gave null, and after the kind, it still put a sync between teammates in Vendors.
+    /// What the conversation was comes first, and whether the closest category fits after it: asked for a name or null
+    /// straight away, the model never gave null, and after saying what the conversation was, it still put a sync between
+    /// teammates in Vendors.
     static func grammar(_ categories: [String]) -> String {
         let names = categories.map { literal(json($0)) }.joined(separator: " | ")
         return #"""
-        root ::= "{" ws "\"kind\":" ws kind "," ws "\"closest\":" ws name "," ws "\"fits\":" ws ("true" | "false") ws "}"
-        kind ::= "\"" [^"\\\n]{1,120} "\""
+        root ::= "{" ws "\"conversation\":" ws text "," ws "\"closest\":" ws name "," ws "\"fits\":" ws ("true" | "false") ws "}"
+        text ::= "\"" [^"\\\n]{1,120} "\""
         name ::= \#(names)
         ws ::= [ \t\n]{0,20}
         """#
@@ -74,7 +75,7 @@ public struct CategoryPicker {
 
     /// The Speakers who said more than a few words: one separated out of a few seconds of crosstalk wasn't someone in the
     /// conversation.
-    static func people(in turns: [Turn]) -> Int {
+    public static func people(in turns: [Turn]) -> Int {
         var words: [String: Int] = [:]
         for turn in turns {
             words[turn.speaker, default: 0] += turn.text.split(whereSeparator: \.isWhitespace).count
@@ -83,7 +84,7 @@ public struct CategoryPicker {
         return words.values.filter { $0 >= 20 && $0 * 100 >= total * 3 }.count
     }
 
-    /// The reply is a few words on the kind of conversation, a name, and whether it fits.
+    /// The reply is a few words on what the conversation was, a name, and whether it fits.
     static func replyTokens(_ categories: [String]) -> Int {
         150 + 2 * (categories.map(\.count).max() ?? 0)
     }

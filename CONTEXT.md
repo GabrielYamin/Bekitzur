@@ -75,5 +75,5 @@ A processed Conversation whose Review isn't done yet.
 ### Organizing
 
 **Category**:
-A broad kind of Conversation from the user's own list, such as Customer calls or Interviews; a Conversation has one or none. Bekitzur suggests one from the list, which stays a suggestion until the user keeps or changes it. The list is the user's own, so an exported Conversation leaves its Category out.
+A broad kind or subject of Conversation from the user's own list, such as Customer calls or Infrastructure; a Conversation has one or none. Bekitzur suggests one from the list, which stays a suggestion until the user keeps or changes it, and can suggest new Categories from what the Conversations are about. The list is the user's own, so an exported Conversation leaves its Category out.
 _Avoid_: Tag, label, folder, project

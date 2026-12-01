@@ -14,7 +14,9 @@ struct CategoriesColumn: View {
             Label("All Conversations", systemImage: "tray.full")
                 .badge(model.conversations.count)
                 .tag(CategoryFilter.all)
-            if !model.categories.isEmpty {
+            if model.categories.isEmpty {
+                Section { SuggestCategoriesHint(model: model) }
+            } else {
                 Section("Categories") {
                     ForEach(model.categories) { category in
                         CategoryRow(model: model, category: category, renaming: $renaming)
@@ -33,15 +35,29 @@ struct CategoriesColumn: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            Button {
-                renaming = model.addCategory().id
-            } label: {
-                Label("New Category", systemImage: "plus")
+            HStack(spacing: 12) {
+                Button {
+                    renaming = model.addCategory().id
+                } label: {
+                    Label("New Category", systemImage: "plus")
+                }
+                Spacer(minLength: 0)
+                Button {
+                    model.suggestCategories()
+                } label: {
+                    Label("Suggest Categories…", systemImage: "sparkles").labelStyle(.iconOnly)
+                }
+                .disabled(!model.canSuggestCategories || model.categorizing != nil)
+                .help(model.canSuggestCategories
+                      ? "Suggest categories from what your Conversations are about"
+                      : "Suggesting categories takes Bekitzur's language model and Conversations with Notes")
             }
             .buttonStyle(.borderless)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+        }
+        .sheet(isPresented: Binding(get: { model.categorySuggestions != nil }, set: { if !$0 { model.stopSuggesting() } })) {
+            SuggestedCategoriesSheet(model: model)
         }
         .confirmationDialog(
             String(localized: "Delete \u{201C}\(deleting?.name ?? "")\u{201D}?"),
@@ -69,6 +85,104 @@ struct CategoriesColumn: View {
         }
         Divider()
         Button("Delete Category…", role: .destructive) { deleting = category }
+    }
+}
+
+/// In the column while there are no categories, to find some from what the Conversations are about.
+private struct SuggestCategoriesHint: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Bekitzur can suggest categories from what your Conversations are about.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                model.suggestCategories()
+            } label: {
+                Label("Suggest Categories…", systemImage: "sparkles")
+            }
+            .disabled(!model.canSuggestCategories)
+        }
+        .padding(.vertical, 4)
+        .selectionDisabled()
+    }
+}
+
+/// What Suggest Categories found, to keep or not and rename before adding them.
+struct SuggestedCategoriesSheet: View {
+    let model: AppModel
+    @ViewState private var suggestions: [SuggestedCategory] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Suggested Categories").font(.headline)
+            content
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { model.stopSuggesting() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Add Categories") {
+                    model.addSuggestedCategories(suggestions.filter(\.picked).map(\.name))
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!suggestions.contains { $0.picked && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+        .onAppear(perform: take)
+        .onChange(of: model.categorySuggestions) { take() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.categorySuggestions {
+        case .ready(let found) where found.isEmpty:
+            Text("No subject comes up often enough yet to suggest a category for it.")
+                .foregroundStyle(.secondary)
+        case .ready:
+            Text("From what your Conversations are mostly about. Once they're added, Bekitzur suggests one for each Conversation without a category.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 6) {
+                ForEach($suggestions) { $suggestion in
+                    SuggestedCategoryRow(suggestion: $suggestion)
+                }
+            }
+        case .failed(let message):
+            Text(message).foregroundStyle(.secondary)
+        case .reading, nil:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Reading what your Conversations are about…").foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 80)
+        }
+    }
+
+    private func take() {
+        if case .ready(let found)? = model.categorySuggestions { suggestions = found }
+    }
+}
+
+/// A suggestion to keep or not, its name to change, and how many Conversations it would take, with a few of their titles
+/// on hover.
+private struct SuggestedCategoryRow: View {
+    @Binding var suggestion: SuggestedCategory
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Toggle(suggestion.name, isOn: $suggestion.picked).labelsHidden()
+            TextField("Name", text: $suggestion.name)
+            Text("\(suggestion.count) Conversations")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .help(suggestion.examples.joined(separator: "\n"))
     }
 }
 

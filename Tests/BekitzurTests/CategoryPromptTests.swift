@@ -3,7 +3,7 @@ import Testing
 @testable import BekitzurNotes
 
 /// The question that picks a Conversation's category: the model sees the Conversation, then the user's categories, and
-/// its reply says what kind of conversation it was, names the closest of them, and says whether it fits.
+/// its reply says what the conversation was, names the closest of them, and says whether it fits.
 struct CategoryPromptTests {
     private let categories = ["Customer calls", "Team meetings", "פגישות אחד על אחד"]
 
@@ -32,7 +32,7 @@ struct CategoryPromptTests {
 
     @Test func theReplyCanOnlyNameACategory() {
         let grammar = CategoryPicker.grammar(categories)
-        #expect(grammar.contains(#""\"kind\":" ws kind "," ws "\"closest\":" ws name "," ws "\"fits\":" ws ("true" | "false")"#))
+        #expect(grammar.contains(#""\"conversation\":" ws text "," ws "\"closest\":" ws name "," ws "\"fits\":" ws ("true" | "false")"#))
         #expect(grammar.contains(#""\"Customer calls\"""#))
         #expect(grammar.contains(#""\"Team meetings\"""#))
         #expect(grammar.contains(#""\"פגישות אחד על אחד\"""#))
@@ -45,9 +45,9 @@ struct CategoryPromptTests {
     }
 
     @Test func theClosestCategoryCountsOnlyWhenItFits() {
-        let fits = CategoryPicker.category(in: #"{"kind": "Teammates syncing on a release", "closest": "Team meetings", "fits": true}"#, among: categories)
-        let closestOnly = CategoryPicker.category(in: #"{"kind": "A candidate's interview", "closest": "Team meetings", "fits": false}"#, among: categories)
-        let unknown = CategoryPicker.category(in: #"{"kind": "A candidate's interview", "closest": "Interviews", "fits": true}"#, among: categories)
+        let fits = CategoryPicker.category(in: #"{"conversation": "Teammates syncing on a release", "closest": "Team meetings", "fits": true}"#, among: categories)
+        let closestOnly = CategoryPicker.category(in: #"{"conversation": "A candidate's interview", "closest": "Team meetings", "fits": false}"#, among: categories)
+        let unknown = CategoryPicker.category(in: #"{"conversation": "A candidate's interview", "closest": "Interviews", "fits": true}"#, among: categories)
         let unreadable = CategoryPicker.category(in: "Team meetings", among: categories)
         #expect(fits == "Team meetings")
         #expect(closestOnly == nil)

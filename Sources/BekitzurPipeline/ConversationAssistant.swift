@@ -7,8 +7,8 @@ import Foundation
 public actor ConversationAssistant {
     private var chat: ConversationChat?
     private var conversation: String?
-    /// The model categorizing Conversations uses, kept for the next one; never loaded alongside the chat's, since two
-    /// copies don't fit a 32 GB Mac.
+    /// The model categorizing Conversations and suggesting categories uses, kept for the next one; never loaded alongside
+    /// the chat's, since two copies don't fit a 32 GB Mac.
     private var picker: LanguageModel?
     private var lastUse = Date.distantPast
 
@@ -47,12 +47,26 @@ public actor ConversationAssistant {
     /// of `categories`, or nil.
     public func category(for title: String, notes: Notes, turns: [Turn], among categories: [String]) throws -> String? {
         defer { lastUse = Date() }
-        if picker == nil {
-            chat = nil
-            conversation = nil
-            picker = try LanguageModel(modelURL: BekitzurPaths.languageModel, contextSize: 4_096)
-        }
+        try loadPicker()
         return CategoryPicker(model: picker!).category(title: title, notes: notes, turns: turns, among: categories)
+    }
+
+    /// Categories by what the Conversations are mostly about, besides the user's own.
+    public func suggestCategories(
+        for entries: [CategorySuggester.Entry],
+        besides categories: [String],
+        in language: ConversationLanguage
+    ) throws -> [CategorySuggester.Suggestion] {
+        defer { lastUse = Date() }
+        try loadPicker()
+        return try CategorySuggester(model: picker!).suggestions(for: entries, besides: categories, in: language)
+    }
+
+    private func loadPicker() throws {
+        guard picker == nil else { return }
+        chat = nil
+        conversation = nil
+        picker = try LanguageModel(modelURL: BekitzurPaths.languageModel, contextSize: 4_096)
     }
 
     /// Frees the memory of the model categorizing uses, for processing to load its own.
