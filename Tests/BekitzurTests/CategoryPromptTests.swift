@@ -45,13 +45,39 @@ struct CategoryPromptTests {
     }
 
     @Test func theClosestCategoryCountsOnlyWhenItFits() {
-        let fits = CategoryPicker.category(in: #"{"conversation": "Teammates syncing on a release", "closest": "Team meetings", "fits": true}"#, among: categories)
-        let closestOnly = CategoryPicker.category(in: #"{"conversation": "A candidate's interview", "closest": "Team meetings", "fits": false}"#, among: categories)
-        let unknown = CategoryPicker.category(in: #"{"conversation": "A candidate's interview", "closest": "Interviews", "fits": true}"#, among: categories)
-        let unreadable = CategoryPicker.category(in: "Team meetings", among: categories)
-        #expect(fits == "Team meetings")
-        #expect(closestOnly == nil)
-        #expect(unknown == nil)
+        let fits = CategoryPicker.choice(in: #"{"conversation": "Teammates syncing on a release", "closest": "Team meetings", "fits": true}"#)
+        let closestOnly = CategoryPicker.choice(in: #"{"conversation": "A candidate's interview", "closest": "Team meetings", "fits": false}"#)
+        let unknown = CategoryPicker.choice(in: #"{"conversation": "A candidate's interview", "closest": "Interviews", "fits": true}"#)
+        let unreadable = CategoryPicker.choice(in: "Team meetings")
+        let picked = fits.flatMap { CategoryPicker.fitting($0, among: categories) }
+        let notPicked = closestOnly.flatMap { CategoryPicker.fitting($0, among: categories) }
+        let notTheirs = unknown.flatMap { CategoryPicker.fitting($0, among: categories) }
+        #expect(picked == "Team meetings")
+        #expect(closestOnly?.fits == false)
+        #expect(notPicked == nil)
+        #expect(notTheirs == nil)
+        #expect(unreadable == nil)
+    }
+
+    /// Asked once none fits, after the decision rather than with it: offered in the same request, a category to make turned
+    /// code reviews away from Team meetings.
+    @Test func aCategoryToMakeIsAskedForOnceNoneFits() {
+        let request = CategoryPicker.request(categories, title: "Northwind call", notes: notes(), people: 2)
+        let fresh = CategoryPicker.newCategoryRequest(suggested: [], in: .english)
+        let again = CategoryPicker.newCategoryRequest(suggested: ["Infrastructure", "Hiring"], in: .hebrew)
+        #expect(!request.contains("category to make"))
+        #expect(fresh.contains("one to three English words"))
+        #expect(!fresh.contains("suggested for another conversation"))
+        #expect(again.contains("one to three Hebrew words"))
+        #expect(again.contains("as written: Infrastructure, Hiring."))
+    }
+
+    @Test func theCategoryToMakeIsTheNameTheReplyGives() {
+        let named = CategoryPicker.newCategory(in: #"{"category": " Audio tests "}"#)
+        let blank = CategoryPicker.newCategory(in: #"{"category": "  "}"#)
+        let unreadable = CategoryPicker.newCategory(in: "Audio tests")
+        #expect(named == "Audio tests")
+        #expect(blank == nil)
         #expect(unreadable == nil)
     }
 

@@ -15,13 +15,24 @@ public enum ProcessingStep: String, Sendable {
 }
 
 /// Picking a Conversation's category once its Notes are written: the user's categories, read then, so one added
-/// meanwhile counts, and what to do with the one that fits, or nil.
+/// meanwhile counts, and what to do with what the picker found.
 public struct CategoryChoice: Sendable {
     public let names: @Sendable () -> [String]
-    public let picked: @Sendable (String?) -> Void
+    /// Categories suggested to make for other Conversations, to suggest again where one fits.
+    public let suggested: [String]
+    /// The language to name a category to make in.
+    public let language: ConversationLanguage
+    public let picked: @Sendable (CategoryPick) -> Void
 
-    public init(names: @escaping @Sendable () -> [String], picked: @escaping @Sendable (String?) -> Void) {
+    public init(
+        names: @escaping @Sendable () -> [String],
+        suggested: [String] = [],
+        language: ConversationLanguage = .english,
+        picked: @escaping @Sendable (CategoryPick) -> Void
+    ) {
         self.names = names
+        self.suggested = suggested
+        self.language = language
         self.picked = picked
     }
 }
@@ -328,7 +339,9 @@ public enum ConversationProcessor {
         if let category, !categories.isEmpty {
             // In a chat of its own, as Categorize asks it: asked at the end of the Notes' chat, the model put a team's
             // sync in a category none of whose kind it was.
-            category.picked(CategoryPicker(model: model).category(title: result.notes.title, notes: result.notes, turns: turns, among: categories))
+            category.picked(CategoryPicker(model: model).pick(
+                title: result.notes.title, notes: result.notes, turns: turns, among: categories, suggested: category.suggested, in: category.language
+            ))
         }
         result.turns = turns
         result.notesFixes = flags.fixes

@@ -55,7 +55,8 @@ struct NotesCommand: AsyncParsableCommand {
         if let draft { try writeJSON(draftNotes, to: draft) }
         log(String(format: "Draft and check: %.1f s, in a %d-token context", Date().timeIntervalSince(started), model.contextSize))
         if !categories.isEmpty {
-            print("Category: \(CategoryPicker(model: model).category(title: notes.title, notes: notes, turns: turns, among: categories) ?? "none")")
+            let pick = CategoryPicker(model: model).pick(title: notes.title, notes: notes, turns: turns, among: categories, in: notesLanguage)
+            print("Category: \(pick.category ?? pick.newCategory.map { "none; suggests making \($0)" } ?? "none")")
         }
     }
 }

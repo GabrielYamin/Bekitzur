@@ -268,6 +268,8 @@ struct ConversationRow: View {
                         }
                         if let category, showsCategory || info.categorySuggested == true {
                             CategoryTag(category: category, suggested: info.categorySuggested == true)
+                        } else if category == nil, let proposed = info.newCategory {
+                            NewCategoryTag(name: proposed)
                         }
                     }
                     Spacer(minLength: 6)

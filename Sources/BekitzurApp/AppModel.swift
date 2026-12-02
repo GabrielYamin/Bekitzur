@@ -1442,11 +1442,16 @@ final class AppModel {
         let name = userName.trimmingCharacters(in: .whitespacesAndNewlines)
         let user = name.isEmpty ? nil : name
         let categoryStore = self.categoryStore
-        let category = categories.of(info) != nil ? nil : CategoryChoice(names: { categoryStore.load().map(\.name) }) { picked in
+        let category = categories.of(info) != nil ? nil : CategoryChoice(
+            names: { categoryStore.load().map(\.name) },
+            suggested: newCategoryNames,
+            language: namingLanguage
+        ) { pick in
             Task { @MainActor in
                 // Not which one: the log goes along when asking for help.
-                AppLog.write("\(id): \(picked == nil ? "none of the categories fits" : "a category suggested")")
-                AppModel.shared.suggestCategory(picked, for: id)
+                let found = pick.category != nil ? "a category suggested" : pick.newCategory != nil ? "none fits; one to make suggested" : "none fits"
+                AppLog.write("\(id): \(found)")
+                AppModel.shared.suggestCategory(pick, for: id)
             }
         }
         Task {
@@ -1980,40 +1985,78 @@ final class AppModel {
         } catch {
             alert = String(localized: "Couldn't save the categories: \(error.localizedDescription)")
         }
+        adoptNewCategories()
+    }
+
+    /// A category made under a name Bekitzur suggested making, however it was made, is suggested for the Conversations it
+    /// was suggested for.
+    private func adoptNewCategories() {
+        for info in conversations where categories.of(info) == nil {
+            guard let name = info.newCategory, let category = categories.named(name) else { continue }
+            update(info.id) {
+                $0.category = category.id
+                $0.categorySuggested = true
+                $0.newCategory = nil
+            }
+        }
     }
 
     func category(of info: ConversationInfo) -> ConversationCategory? {
         categories.of(info)
     }
 
-    /// The user's choice, which is no longer a suggestion; nil for none.
+    /// The user's choice, which is no longer a suggestion; nil for none, which also turns down a category to make.
     func setCategory(_ id: UUID?, of conversation: String) {
         update(conversation) {
             $0.category = id
             $0.categorySuggested = nil
+            $0.newCategory = nil
         }
+    }
+
+    /// Makes the category Bekitzur suggested making for a Conversation, as the user's choice for it.
+    func addNewCategory(of conversation: String) {
+        guard let name = conversations.first(where: { $0.id == conversation })?.newCategory else { return }
+        let category = categories.named(name) ?? addCategory(named: name)
+        setCategory(category.id, of: conversation)
+    }
+
+    /// The categories Bekitzur suggests making, each once, for the next suggestions to give again where they fit.
+    private var newCategoryNames: [String] {
+        var names: [String] = []
+        for info in conversations where categories.of(info) == nil {
+            if let name = info.newCategory, !names.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                names.append(name)
+            }
+        }
+        return names
+    }
+
+    /// The language the app is shown in, which the categories Bekitzur suggests are named in.
+    private var namingLanguage: ConversationLanguage {
+        Bundle.main.preferredLocalizations.first?.hasPrefix("he") == true ? .hebrew : .english
     }
 
     func keepCategory(of conversation: String) {
         update(conversation) { $0.categorySuggested = nil }
     }
 
-    /// Bekitzur's pick, as a suggestion, for a Conversation still without a category. Re-checking, it replaces a category
-    /// that's still only a suggestion, and none fitting any longer takes that away.
-    private func suggestCategory(_ name: String?, for id: String, rechecking: Bool = false) {
+    /// Bekitzur's pick, as a suggestion, for a Conversation still without a category, or the category it suggests making
+    /// when none fits. Re-checking, it replaces a category that's still only a suggestion.
+    private func suggestCategory(_ pick: CategoryPick, for id: String, rechecking: Bool = false) {
         guard let info = conversations.first(where: { $0.id == id }), awaitsCategory(info, rechecking: rechecking) else { return }
-        guard let name, let category = categories.named(name) else {
-            if categories.of(info) != nil {
-                update(id) {
-                    $0.category = nil
-                    $0.categorySuggested = nil
-                }
-            }
-            return
+        // One made meanwhile under the name it suggests making is the user's now.
+        let category = pick.category.flatMap { categories.named($0) } ?? pick.newCategory.flatMap { categories.named($0) }
+        let names = newCategoryNames
+        let newCategory = category != nil ? nil : pick.newCategory.map { name in
+            names.first { $0.caseInsensitiveCompare(name) == .orderedSame } ?? name
         }
+        let suggested: Bool? = category == nil ? nil : true
+        guard info.category != category?.id || info.categorySuggested != suggested || info.newCategory != newCategory else { return }
         update(id) {
-            $0.category = category.id
-            $0.categorySuggested = true
+            $0.category = category?.id
+            $0.categorySuggested = suggested
+            $0.newCategory = newCategory
         }
     }
 
@@ -2059,10 +2102,15 @@ final class AppModel {
                 }
                 if let info = self.conversations.first(where: { $0.id == id }), self.awaitsCategory(info, rechecking: rechecking), !Task.isCancelled,
                    let result = await Task.detached(operation: { library.result(for: id) }).value {
-                    let picked = (try? await self.assistant.category(
-                        for: info.title ?? result.notes.title, notes: result.notes, turns: result.turns, among: self.categories.map(\.name)
-                    )) ?? nil
-                    self.suggestCategory(picked, for: id, rechecking: rechecking)
+                    let pick = (try? await self.assistant.category(
+                        for: info.title ?? result.notes.title,
+                        notes: result.notes,
+                        turns: result.turns,
+                        among: self.categories.map(\.name),
+                        suggested: self.newCategoryNames,
+                        in: self.namingLanguage
+                    )) ?? CategoryPick()
+                    self.suggestCategory(pick, for: id, rechecking: rechecking)
                     if self.conversations.first(where: { $0.id == id })?.categorySuggested == true { placed += 1 }
                 }
                 self.categorizing = (index + 1, ids.count)
@@ -2092,7 +2140,7 @@ final class AppModel {
         let recent = conversations.filter { $0.status == .unreviewed || $0.status == .reviewed }.sorted { $0.startedAt > $1.startedAt }.prefix(200)
         let titles = recent.map { ($0.id, $0.title) }
         let names = categories.map(\.name)
-        let language: ConversationLanguage = Bundle.main.preferredLocalizations.first?.hasPrefix("he") == true ? .hebrew : .english
+        let language = namingLanguage
         let library = self.library
         let assistant = self.assistant
         let started = Date()

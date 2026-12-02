@@ -53,6 +53,7 @@
 "Add an Open Question" = "הוספת שאלה פתוחה";
 "Add the skill" = "הוספת ה-skill";
 "Add to Calendar" = "הוספה ליומן";
+"Add “%@”" = "הוספת “%@”";
 "Added a Decision: %@" = "נוספה החלטה: %@";
 "Added an Action Item: %@" = "נוספה משימה: %@";
 "Added an Open Question: %@" = "נוספה שאלה פתוחה: %@";
@@ -267,6 +268,7 @@
 "Lyrics follows along as it plays; List is for reading and fixing words" = "מילים עוקבות אחרי הניגון, ורשימה מיועדת לקריאה ולתיקון מילים";
 "Mac's default" = "ברירת המחדל של ה-Mac";
 "Mac's default (%@)" = "ברירת המחדל של ה-Mac (%@)";
+"Make this category, for this Conversation" = "יצירת הקטגוריה הזו, לשיחה הזו";
 "Mark as done" = "סימון כבוצע";
 "Mark as not done" = "סימון כלא בוצע";
 "Mark as not reviewed" = "סימון כלא נבדק";
@@ -307,6 +309,7 @@
 "No sound is coming from %@. Click to choose another microphone." = "לא מגיע קול מ-%@. אפשר ללחוץ כדי לבחור מיקרופון אחר.";
 "No subject comes up often enough yet to suggest a category for it." = "אף נושא עדיין לא חוזר מספיק פעמים כדי להציע לו קטגוריה.";
 "No time" = "ללא שעה";
+"None of your categories fits; Bekitzur suggests making this one" = "אף אחת מהקטגוריות שלך לא מתאימה, ובקיצור מציע ליצור את הזו";
 "None of your other Conversations fits that. You can pick it from the menu beside the message box." = "אף אחת מהשיחות האחרות שלך לא מתאימה. אפשר לבחור את השיחה מהתפריט שליד תיבת ההודעה.";
 "Not downloaded, %@" = "לא הורד, %@";
 "Not found" = "לא נמצא";

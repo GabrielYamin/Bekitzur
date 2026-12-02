@@ -33,9 +33,10 @@ extension ConversationLibrary {
         try? fileManager.removeItem(at: copy.appending(path: Self.chatFile))
         try? fileManager.removeItem(at: copy.appending(path: Self.yourNotesFile))
         let infoFile = copy.appending(path: "info.json")
-        if var info = try? Self.decoder.decode(ConversationInfo.self, from: Data(contentsOf: infoFile)), info.category != nil {
+        if var info = try? Self.decoder.decode(ConversationInfo.self, from: Data(contentsOf: infoFile)), info.category != nil || info.newCategory != nil {
             info.category = nil
             info.categorySuggested = nil
+            info.newCategory = nil
             try write(info, to: infoFile)
         }
         try Self.run("ditto", ["-c", "-k", "--norsrc", "--noextattr", "--noacl", "--keepParent", copy.path, file.path])
@@ -68,6 +69,7 @@ extension ConversationLibrary {
             // A category is the user's own, by an ID this Mac's categories don't have.
             info.category = nil
             info.categorySuggested = nil
+            info.newCategory = nil
             let destination = folder(for: info.id)
             try fileManager.moveItem(at: source, to: destination)
             try save(info)

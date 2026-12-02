@@ -22,7 +22,7 @@ struct CategorizeCommand: AsyncParsableCommand {
     @Flag(help: "Suggest new categories instead, by what the Conversations are mostly about, besides --categories, as Suggest Categories in the app does.")
     var suggest = false
 
-    @Option(help: "The language to name suggested categories in: he or en.")
+    @Option(help: "The language to name categories to make in: he or en.")
     var language: ConversationLanguage = .english
 
     func validate() throws {
@@ -54,12 +54,16 @@ struct CategorizeCommand: AsyncParsableCommand {
             return
         }
         let picker = CategoryPicker(model: model)
+        var suggested: [String] = []
         for entry in entries {
             let started = Date()
-            let reply = picker.reply(title: entry.title, notes: entry.notes, turns: entry.turns, among: categories)
-            let category = reply.flatMap { CategoryPicker.category(in: $0, among: categories) }
-            print("\(category ?? "none"): \(entry.title)")
-            if raw { print("   reply: \(reply ?? "")") }
+            let reply = picker.reply(title: entry.title, notes: entry.notes, turns: entry.turns, among: categories, suggested: suggested, in: language)
+            let pick = reply?.pick ?? CategoryPick()
+            if let name = pick.newCategory, !suggested.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                suggested.append(name)
+            }
+            print("\(pick.category ?? pick.newCategory.map { "none, make \"\($0)\"?" } ?? "none"): \(entry.title)")
+            if raw { print("   reply: \(reply?.text ?? "")") }
             log(String(format: "%.1f s", Date().timeIntervalSince(started)))
         }
     }

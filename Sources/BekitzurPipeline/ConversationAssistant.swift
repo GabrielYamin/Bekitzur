@@ -44,11 +44,18 @@ public actor ConversationAssistant {
     }
 
     /// The category a Conversation broadly belongs to, from its title, Notes, and how many people talked in its turns: one
-    /// of `categories`, or nil.
-    public func category(for title: String, notes: Notes, turns: [Turn], among categories: [String]) throws -> String? {
+    /// of `categories`, or when none fits, maybe one to make, preferring one of those `suggested` for others.
+    public func category(
+        for title: String,
+        notes: Notes,
+        turns: [Turn],
+        among categories: [String],
+        suggested: [String],
+        in language: ConversationLanguage
+    ) throws -> CategoryPick {
         defer { lastUse = Date() }
         try loadPicker()
-        return CategoryPicker(model: picker!).category(title: title, notes: notes, turns: turns, among: categories)
+        return CategoryPicker(model: picker!).pick(title: title, notes: notes, turns: turns, among: categories, suggested: suggested, in: language)
     }
 
     /// Categories by what the Conversations are mostly about, besides the user's own.

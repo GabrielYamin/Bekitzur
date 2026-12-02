@@ -91,6 +91,7 @@ struct ConversationTransferTests {
         var info = try conversation(in: library)
         info.category = UUID()
         info.categorySuggested = true
+        info.newCategory = "Hiring"
         try library.save(info)
 
         try library.export(info.id, to: file)
@@ -98,8 +99,10 @@ struct ConversationTransferTests {
 
         let kept = library.all().first { $0.id == info.id }
         #expect(kept?.category == info.category)
+        #expect(kept?.newCategory == "Hiring")
         #expect(imported.first?.category == nil)
         #expect(imported.first?.categorySuggested == nil)
+        #expect(imported.first?.newCategory == nil)
     }
 
     @Test func aConversationAlreadyHereComesInUnderAnIDOfItsOwn() throws {

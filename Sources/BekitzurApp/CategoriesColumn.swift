@@ -311,6 +311,20 @@ struct CategoryTag: View {
     }
 }
 
+/// A row's category to make, after its time: what Bekitzur suggests making for it, since none of the user's fits.
+struct NewCategoryTag: View {
+    let name: String
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(verbatim: "·")
+            Image(systemName: "sparkles").foregroundStyle(.tint)
+            Text(name).italic().lineLimit(1)
+        }
+        .help(String(localized: "None of your categories fits; Bekitzur suggests making this one"))
+    }
+}
+
 /// Category in a Conversation's menu in the list: each category and none. What's picked is the user's, not a suggestion.
 struct CategoryMenu: View {
     let model: AppModel
@@ -318,6 +332,10 @@ struct CategoryMenu: View {
 
     var body: some View {
         Menu("Category") {
+            if model.category(of: info) == nil, let proposed = info.newCategory {
+                Button("Add \u{201C}\(proposed)\u{201D}") { model.addNewCategory(of: info.id) }
+                Divider()
+            }
             Picker("Category", selection: Binding(get: { info.category }, set: { model.setCategory($0, of: info.id) })) {
                 ForEach(model.categories) { category in
                     Text(category.name).tag(Optional(category.id))
@@ -330,7 +348,8 @@ struct CategoryMenu: View {
     }
 }
 
-/// A Conversation's category under its title: a menu to change it, and while it's Bekitzur's suggestion, Keep.
+/// A Conversation's category under its title: a menu to change it; while it's Bekitzur's suggestion, Keep, and while it's
+/// a category Bekitzur suggests making, Add.
 struct CategoryChip: View {
     let model: AppModel
     let info: ConversationInfo
@@ -340,10 +359,16 @@ struct CategoryChip: View {
     var body: some View {
         let category = model.category(of: info)
         let suggested = category != nil && info.categorySuggested == true
+        let proposed = category == nil ? info.newCategory : nil
+        let note: LocalizedStringKey? = suggested ? "Suggested" : (proposed == nil ? nil : "New Category")
         HStack(spacing: 8) {
             Menu {
                 if suggested, let category {
                     Button("Keep \(category.name)") { model.keepCategory(of: info.id) }
+                    Divider()
+                }
+                if let proposed {
+                    Button("Add \u{201C}\(proposed)\u{201D}") { model.addNewCategory(of: info.id) }
                     Divider()
                 }
                 Picker("Category", selection: Binding(get: { info.category }, set: { model.setCategory($0, of: info.id) })) {
@@ -359,28 +384,13 @@ struct CategoryChip: View {
                     naming = true
                 }
             } label: {
-                HStack(spacing: 5) {
-                    CategoryMark(color: category?.color, size: 9)
-                    Text(category?.name ?? String(localized: "Add a Category"))
-                    if suggested {
-                        Label("Suggested", systemImage: "sparkles")
-                            .labelStyle(.titleAndIcon)
-                            .foregroundStyle(.tint)
-                    }
-                    Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.tertiary)
-                }
-                .font(.callout)
-                .foregroundStyle(category == nil ? .secondary : .primary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .overlay(Capsule().strokeBorder(.separator, style: StrokeStyle(lineWidth: 1, dash: suggested ? [3, 2] : [])))
-                .contentShape(Capsule())
+                CategoryChipLabel(name: category?.name ?? proposed ?? String(localized: "Add a Category"), color: category?.color, note: note)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help(suggested ? "Bekitzur suggested this category; keep it, or pick another" : "What kind of Conversation this is")
+            .help(help(suggested: suggested, proposed: proposed != nil))
             if suggested {
                 Button {
                     model.keepCategory(of: info.id)
@@ -389,6 +399,14 @@ struct CategoryChip: View {
                 }
                 .controlSize(.small)
                 .help("Keep the suggested category")
+            } else if proposed != nil {
+                Button {
+                    model.addNewCategory(of: info.id)
+                } label: {
+                    Label("Add", systemImage: "plus")
+                }
+                .controlSize(.small)
+                .help("Make this category, for this Conversation")
             }
         }
         .alert("New Category", isPresented: $naming) {
@@ -403,6 +421,39 @@ struct CategoryChip: View {
         guard let name = model.categories.usableName(newName) ?? model.categories.named(newName)?.name else { return }
         let category = model.categories.named(name) ?? model.addCategory(named: name)
         model.setCategory(category.id, of: info.id)
+    }
+
+    private func help(suggested: Bool, proposed: Bool) -> LocalizedStringKey {
+        if suggested { return "Bekitzur suggested this category; keep it, or pick another" }
+        if proposed { return "None of your categories fits; Bekitzur suggests making this one" }
+        return "What kind of Conversation this is"
+    }
+}
+
+/// The chip's capsule: the category's color and name, and a note on what Bekitzur suggests, outlined dashed while it's only
+/// a suggestion; slanted for a category it suggests making, which doesn't exist yet.
+private struct CategoryChipLabel: View {
+    let name: String
+    let color: CategoryColor?
+    let note: LocalizedStringKey?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            CategoryMark(color: color, size: 9)
+            Text(name).italic(note != nil && color == nil)
+            if let note {
+                Label(note, systemImage: "sparkles")
+                    .labelStyle(.titleAndIcon)
+                    .foregroundStyle(.tint)
+            }
+            Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.tertiary)
+        }
+        .font(.callout)
+        .foregroundStyle(color == nil ? .secondary : .primary)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3)
+        .overlay(Capsule().strokeBorder(.separator, style: StrokeStyle(lineWidth: 1, dash: note == nil ? [] : [3, 2])))
+        .contentShape(Capsule())
     }
 }
 

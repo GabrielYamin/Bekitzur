@@ -38,6 +38,9 @@ public struct ConversationInfo: Codable, Identifiable, Sendable, Hashable {
     public var category: UUID?
     /// The category is Bekitzur's suggestion, which the user hasn't kept or changed yet.
     public var categorySuggested: Bool?
+    /// A category Bekitzur suggests making for it, by subject, since none of the user's fits; it's only made if the user
+    /// adds it.
+    public var newCategory: String?
 
     public init(id: String, startedAt: Date, language: ConversationLanguage? = nil, status: ConversationStatus) {
         self.id = id
