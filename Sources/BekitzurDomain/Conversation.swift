@@ -34,6 +34,13 @@ public struct ConversationInfo: Codable, Identifiable, Sendable, Hashable {
     public var systemAudioDelays: [TrackDelay]?
     /// People who talked at once are still to be separated, which happens after the Notes are written.
     public var separating: Bool?
+    /// Its `ConversationCategory`, by ID; nil without one.
+    public var category: UUID?
+    /// The category is Bekitzur's suggestion, which the user hasn't kept or changed yet.
+    public var categorySuggested: Bool?
+    /// A category Bekitzur suggests making for it, by subject, since none of the user's fits; it's only made if the user
+    /// adds it.
+    public var newCategory: String?
 
     public init(id: String, startedAt: Date, language: ConversationLanguage? = nil, status: ConversationStatus) {
         self.id = id
@@ -109,6 +116,13 @@ public struct ProcessedConversation: Codable, Sendable, Equatable {
         self.notes = notes
         self.notesFixes = notesFixes
         self.notesEdited = notesEdited
+    }
+
+    /// Everyone who talked, as the Conversation shows them: a name once however many Speakers have it, and a Speaker
+    /// without one by its label.
+    public var everyone: [String] {
+        var seen = Set<String>()
+        return speakers.map(\.displayName).filter { seen.insert($0).inserted }
     }
 
     /// Who an Action Item can be for, to pick an Owner from: the Speakers, the named ones first, and those without a name

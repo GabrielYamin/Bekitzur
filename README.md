@@ -14,6 +14,7 @@ Bekitzur is open source, under the [MIT License](LICENSE). Its releases are on t
 - Writes the Notes with Gemma 4 26B-A4B through llama.cpp. Quotes are checked against the Transcript, and due dates are worked out in code.
 - For review: listen back along the Transcript, hear the moment a Notes item or an answer comes from without leaving it, fix words and Speakers, update or edit the Notes, copy the Notes or the Transcript as Markdown, rename Conversations, check Action Items off and add the ones with a due day to your calendar, and chat about a Conversation of up to 2 hours: answers come only from its Transcript and Notes, or another Conversation's Notes when a message names it or you pick it, and the chat changes the Notes when asked, with Undo. Once every Action Item is done, it offers, now and then, to delete the Conversation.
 - Finds Conversations by the people in them and by what was said in them, in their titles, Notes, and Transcripts.
+- Sorts Conversations into categories you make, like Customer calls or Infrastructure, in a column beside the list, and suggests categories from what your Conversations are about. It suggests one for each new Conversation from its Notes, or a new one to add when none fits, and for the ones from before when you ask; a suggestion stays marked until you keep or change it.
 - Lets AI apps like Claude and Cursor find your Conversations, read their Notes and Transcripts, and change their Notes, with Undo, through its MCP server or from their terminal, once you turn that on in Settings ([AI apps](#ai-apps)).
 - Speaks English or Hebrew: Settings → Language picks the app's language, or follows the Mac's, and, on its own, the language Notes are written in, whatever language the Conversation is in.
 - Downloads its own models with their progress, imports recordings made elsewhere, exports a Conversation as one file that someone else with Bekitzur opens to add it, and updates itself from signed releases after asking.
@@ -123,7 +124,7 @@ swift build -c release --product bekitzur
 .build/release/bekitzur transcribe --live --language auto recording.m4a
 ```
 
-Its commands are `process` (Transcript, Speakers, and Notes for one recording), `transcribe`, `language`, `speech`, `speakers`, `enroll`, `align`, `separate`, `notes`, `vocabulary`, `chat`, `models`, and two experiments, `audio-check` and `english-terms`. `bekitzur help <command>` explains each one.
+Its commands are `process` (Transcript, Speakers, and Notes for one recording), `transcribe`, `language`, `speech`, `speakers`, `enroll`, `align`, `separate`, `notes`, `vocabulary`, `chat`, `categorize`, `models`, and two experiments, `audio-check` and `english-terms`. `bekitzur help <command>` explains each one.
 
 ## How the code is organized
 

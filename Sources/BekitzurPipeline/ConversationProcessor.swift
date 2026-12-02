@@ -14,6 +14,29 @@ public enum ProcessingStep: String, Sendable {
     case writingNotes = "Writing Notes"
 }
 
+/// Picking a Conversation's category once its Notes are written: the user's categories, read then, so one added
+/// meanwhile counts, and what to do with what the picker found.
+public struct CategoryChoice: Sendable {
+    public let names: @Sendable () -> [String]
+    /// Categories suggested to make for other Conversations, to suggest again where one fits.
+    public let suggested: [String]
+    /// The language to name a category to make in.
+    public let language: ConversationLanguage
+    public let picked: @Sendable (CategoryPick) -> Void
+
+    public init(
+        names: @escaping @Sendable () -> [String],
+        suggested: [String] = [],
+        language: ConversationLanguage = .english,
+        picked: @escaping @Sendable (CategoryPick) -> Void
+    ) {
+        self.names = names
+        self.suggested = suggested
+        self.language = language
+        self.picked = picked
+    }
+}
+
 public struct MixedAudio: Sendable {
     /// 16 kHz mono.
     public let samples: [Float]
@@ -213,6 +236,7 @@ public enum ConversationProcessor {
     ///   - yourNotes: What the user wrote while recording, read when the Notes are written, so what they add meanwhile
     ///     counts.
     ///   - user: The user's name as the Transcript has it, for their notes that say "I".
+    ///   - category: Picking the Conversation's category once its Notes are written.
     public static func process(
         _ samples: [Float],
         date: Date,
@@ -227,7 +251,8 @@ public enum ConversationProcessor {
         separation: OverlapSeparation.Resources? = nil,
         progress: @Sendable (ProcessingStep) -> Void = { _ in },
         yourNotes: @Sendable () -> [UserNote] = { [] },
-        user: String? = nil
+        user: String? = nil,
+        category: CategoryChoice? = nil
     ) async throws -> ProcessedConversation {
         var transcript: Transcript
         if let existing, existing.language == language {
@@ -279,7 +304,8 @@ public enum ConversationProcessor {
         let labels = Dictionary(speakers.map { ($0.voice, $0.label) }, uniquingKeysWith: { first, _ in first })
         separated.together = OverlapSeparation.together(turns, labels: labels, length: Double(samples.count) / 16_000)
         return try rewriteNotes(
-            separated, flags: flags, vocabulary: vocabulary, date: date, language: language, notesLanguage: notesLanguage, progress: progress, yourNotes: yourNotes, user: user
+            separated, flags: flags, vocabulary: vocabulary, date: date, language: language, notesLanguage: notesLanguage, progress: progress, yourNotes: yourNotes, user: user,
+            category: category
         )
     }
 
@@ -294,7 +320,8 @@ public enum ConversationProcessor {
         notesLanguage: ConversationLanguage = .english,
         progress: @Sendable (ProcessingStep) -> Void = { _ in },
         yourNotes: @Sendable () -> [UserNote] = { [] },
-        user: String? = nil
+        user: String? = nil,
+        category: CategoryChoice? = nil
     ) throws -> ProcessedConversation {
         var result = result
         let model = try LanguageModel(modelURL: BekitzurPaths.languageModel)
@@ -308,6 +335,14 @@ public enum ConversationProcessor {
         result.notes = try NotesWriter(model: model)
             .write(turns: turns, date: date, language: language, notesLanguage: notesLanguage, yourNotes: read, user: user)
             .notes
+        let categories = category?.names() ?? []
+        if let category, !categories.isEmpty {
+            // In a chat of its own, as Categorize asks it: asked at the end of the Notes' chat, the model put a team's
+            // sync in a category none of whose kind it was.
+            category.picked(CategoryPicker(model: model).pick(
+                title: result.notes.title, notes: result.notes, turns: turns, among: categories, suggested: category.suggested, in: category.language
+            ))
+        }
         result.turns = turns
         result.notesFixes = flags.fixes
         result.notesYourNotes = read.filter { !$0.words.isEmpty }

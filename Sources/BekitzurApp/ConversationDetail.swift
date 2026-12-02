@@ -69,6 +69,9 @@ struct ConversationDetail: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            if info.status == .unreviewed || info.status == .reviewed {
+                CategoryChip(model: model, info: info).padding(.top, 2)
+            }
             if isSeparating {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
@@ -87,8 +90,7 @@ struct ConversationDetail: View {
 
     /// Who the Conversation's Speakers are, named or not, each once.
     private var people: [String] {
-        var seen = Set<String>()
-        return (result?.speakers ?? []).map(\.displayName).filter { seen.insert($0).inserted }
+        result?.everyone ?? []
     }
 
     /// The four views in the middle of the toolbar, and on its right what's done with the whole Conversation.

@@ -83,6 +83,28 @@ struct ConversationTransferTests {
         #expect(other.yourNotes(for: info.id).isEmpty)
     }
 
+    /// A category is the user's own, by an ID another Mac's categories don't have, so an export leaves it out.
+    @Test func aCategoryStaysWithItsUser() throws {
+        let here = temporary(), there = temporary(), file = temporary(ConversationLibrary.fileExtension)
+        defer { remove(here, there, file) }
+        let library = ConversationLibrary(root: here), other = ConversationLibrary(root: there)
+        var info = try conversation(in: library)
+        info.category = UUID()
+        info.categorySuggested = true
+        info.newCategory = "Hiring"
+        try library.save(info)
+
+        try library.export(info.id, to: file)
+        let imported = try other.importConversations(from: file)
+
+        let kept = library.all().first { $0.id == info.id }
+        #expect(kept?.category == info.category)
+        #expect(kept?.newCategory == "Hiring")
+        #expect(imported.first?.category == nil)
+        #expect(imported.first?.categorySuggested == nil)
+        #expect(imported.first?.newCategory == nil)
+    }
+
     @Test func aConversationAlreadyHereComesInUnderAnIDOfItsOwn() throws {
         let root = temporary(), file = temporary(ConversationLibrary.fileExtension)
         defer { remove(root, file) }
