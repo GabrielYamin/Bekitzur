@@ -88,6 +88,17 @@ public enum ConversationLanguage: String, Codable, Sendable, CaseIterable {
         case .english: "English"
         }
     }
+
+    /// The language most of `languages` are in; on a tie, the one that comes first, so newest first, the most recent.
+    public static func usual(among languages: some Sequence<ConversationLanguage>) -> ConversationLanguage? {
+        var counts: [ConversationLanguage: Int] = [:]
+        var order: [ConversationLanguage] = []
+        for language in languages {
+            if counts[language] == nil { order.append(language) }
+            counts[language, default: 0] += 1
+        }
+        return order.max { counts[$0, default: 0] < counts[$1, default: 0] }
+    }
 }
 
 public struct Transcript: Codable, Sendable, Equatable {

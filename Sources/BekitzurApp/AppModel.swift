@@ -202,9 +202,16 @@ final class AppModel {
         let write: @MainActor () -> Void
     }
 
-    /// The language last detected, assumed for a Recording without speech to detect it from.
+    /// The language last detected.
     @ObservationIgnored private var lastLanguage: ConversationLanguage {
         didSet { UserDefaults.standard.set(lastLanguage.rawValue, forKey: "language") }
+    }
+
+    /// The language most of the 20 most recent Conversations are in, the last one detected until there are any: assumed
+    /// for a Recording without speech, and taken for one that ends before detection is sure.
+    private var usualLanguage: ConversationLanguage {
+        let recent = conversations.sorted { $0.startedAt > $1.startedAt }.compactMap(\.language).prefix(20)
+        return ConversationLanguage.usual(among: recent) ?? lastLanguage
     }
 
     var userName: String {
@@ -788,9 +795,13 @@ final class AppModel {
             var live: LiveTranscriber?
             let speechModels = BekitzurPaths.modelStore.usable([.hebrewSpeech, .englishSpeech])
             if Self.transcribesLive, speechModels, let app = Bundle.main.executableURL {
-                let helper = HelperChunkTranscriber(executable: app, arguments: [Entry.liveTranscriptionArgument, LiveTranscriptionHelper.detect])
+                let usual = usualLanguage
+                let helper = HelperChunkTranscriber(
+                    executable: app,
+                    arguments: [Entry.liveTranscriptionArgument, LiveTranscriptionHelper.detect, usual.rawValue]
+                )
                 live = LiveTranscriber(
-                    language: lastLanguage,
+                    language: usual,
                     chunks: helper,
                     tracks: ConversationRecorder.Track.allCases.count,
                     onUpdate: { transcript in Task { @MainActor in AppModel.shared.transcribedLive(transcript, for: id) } },
@@ -1487,7 +1498,7 @@ final class AppModel {
                         date: info.startedAt,
                         language: info.language,
                         notesLanguage: notesLanguage,
-                        assumed: lastLanguage,
+                        assumed: usualLanguage,
                         people: info.people,
                         microphoneDelay: info.microphoneDelay,
                         systemAudioDelays: info.systemAudioDelays,
@@ -1763,12 +1774,13 @@ final class AppModel {
     /// this Conversation instead of the app, and the app's every launch after it, since unfinished Conversations resume.
     /// - Parameters:
     ///   - language: Nil to detect it.
-    ///   - assumed: The language for a Recording without speech to detect it from.
+    ///   - assumed: The language for a Recording without speech to detect it from, and for one that ends before
+    ///     detection is sure.
     private nonisolated static func transcribeInHelper(_ samples: [Float], language: ConversationLanguage?, assumed: ConversationLanguage) async throws -> Transcript {
         guard let app = Bundle.main.executableURL else { throw ProcessingError.transcriptionStopped }
         let helper = HelperChunkTranscriber(
             executable: app,
-            arguments: [Entry.liveTranscriptionArgument, language?.rawValue ?? LiveTranscriptionHelper.detect]
+            arguments: [Entry.liveTranscriptionArgument, language?.rawValue ?? LiveTranscriptionHelper.detect, assumed.rawValue]
         )
         let live = LiveTranscriber(language: language ?? assumed, chunks: helper, tracks: 1) { _ in }
         samples.withUnsafeBufferPointer { buffer in
