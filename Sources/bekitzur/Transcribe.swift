@@ -42,6 +42,9 @@ struct Transcribe: AsyncParsableCommand {
     @Flag(help: "With --live: transcribe every chunk whole, without detecting where people speak.")
     var wholeChunks = false
 
+    @Option(help: "With --live and auto: the language most Conversations are in, for a recording that ends before detection is sure, as the app does.")
+    var usual: ConversationLanguage?
+
     func validate() throws {
         guard language.language == nil else { return }
         if !live { throw ValidationError("--language auto works with --live") }
@@ -59,6 +62,7 @@ struct Transcribe: AsyncParsableCommand {
             let helper = HelperChunkTranscriber(
                 executable: Bundle.main.executableURL ?? URL(filePath: CommandLine.arguments[0]),
                 arguments: ["live-helper", language.argument] + (model.map { ["--model", $0] } ?? []) + (wholeChunks ? ["--whole-chunks"] : [])
+                    + (usual.map { ["--usual", $0.rawValue] } ?? [])
             )
             let transcriber = LiveTranscriber(language: language.language ?? .hebrew, chunks: helper, tracks: 1) { _ in }
             samples.withUnsafeBufferPointer { buffer in

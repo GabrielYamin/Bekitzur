@@ -19,12 +19,17 @@ struct LiveHelperCommand: ParsableCommand {
     @Flag(help: "Transcribe every chunk whole, without detecting where people speak.")
     var wholeChunks = false
 
+    @Option(help: "With auto: the language most Conversations are in, for a recording that ends before detection is sure.")
+    var usual: ConversationLanguage?
+
     func validate() throws {
         if model != nil, language.language == nil { throw ValidationError("--model needs a language") }
     }
 
     func run() throws {
-        let status = LiveTranscriptionHelper.serve(language: language.language, model: model.map { URL(filePath: $0) }, detectsSpeech: !wholeChunks)
+        let status = LiveTranscriptionHelper.serve(
+            language: language.language, usual: usual, model: model.map { URL(filePath: $0) }, detectsSpeech: !wholeChunks
+        )
         if status != 0 { throw ExitCode(status) }
     }
 }

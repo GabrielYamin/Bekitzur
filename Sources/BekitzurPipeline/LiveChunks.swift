@@ -175,11 +175,19 @@ enum LanguageDetection {
     static let longest = 30.0
     static let sure: Float = 0.95
 
-    /// The likelier language once whisper is sure of it, has heard 30 seconds of speech, or will hear no more; nil to
-    /// wait for more speech.
-    static func decision(_ probabilities: [ConversationLanguage: Float], heard seconds: Double, ended: Bool) -> ConversationLanguage? {
+    /// The likelier language once whisper is sure of it or has heard 30 seconds of speech; nil to wait for more speech. A
+    /// recording that ends before whisper is sure takes the `usual` language, the one most of the user's Conversations are
+    /// in: on 3 to 5 seconds of speech, whisper named the wrong language for 4 to 9 of 24 Conversations, mostly Hebrew
+    /// taken for English, and where it wasn't sure, the usual language was right more often.
+    static func decision(
+        _ probabilities: [ConversationLanguage: Float],
+        heard seconds: Double,
+        ended: Bool,
+        usual: ConversationLanguage? = nil
+    ) -> ConversationLanguage? {
         guard let likeliest = probabilities.max(by: { $0.value < $1.value }) else { return nil }
-        return likeliest.value >= sure || seconds >= longest || ended ? likeliest.key : nil
+        if likeliest.value >= sure || seconds >= longest { return likeliest.key }
+        return ended ? usual ?? likeliest.key : nil
     }
 }
 
@@ -193,6 +201,8 @@ final class ChunkSession {
 
     private let findSpeech: SpeechFinder
     private var language: ConversationLanguage?
+    /// For a recording that ends before detection is sure.
+    private let usual: ConversationLanguage?
     /// The language's model, once it's known.
     private var transcriber: Transcriber?
     /// Regular Whisper, which is also the English model, until the language is known.
@@ -211,16 +221,19 @@ final class ChunkSession {
 
     /// - Parameters:
     ///   - language: Nil to detect it.
+    ///   - usual: The language most of the user's Conversations are in, for a recording that ends before detection is
+    ///     sure; nil to go by detection alone.
     ///   - model: A speech model to transcribe with instead of the language's; only with a language.
-    convenience init(language: ConversationLanguage?, model: URL? = nil, detectsSpeech: Bool) throws {
+    convenience init(language: ConversationLanguage?, usual: ConversationLanguage? = nil, model: URL? = nil, detectsSpeech: Bool) throws {
         let detector = detectsSpeech ? try? LiveChunks.blocking { try await SpeechDetector() } : nil
-        try self.init(language: language, model: model) { samples in
+        try self.init(language: language, usual: usual, model: model) { samples in
             try detector.map { detector in try LiveChunks.blocking { try await detector.speech(in: samples) } }
         }
     }
 
-    init(language: ConversationLanguage?, model: URL? = nil, findSpeech: @escaping SpeechFinder) throws {
+    init(language: ConversationLanguage?, usual: ConversationLanguage? = nil, model: URL? = nil, findSpeech: @escaping SpeechFinder) throws {
         self.language = language
+        self.usual = usual
         self.findSpeech = findSpeech
         if let language {
             transcriber = try Transcriber(modelURL: model ?? BekitzurPaths.speechModel(for: language))
@@ -262,7 +275,7 @@ final class ChunkSession {
                     return ended ? waitingAnswers { _ in .nothing } : []
                 }
                 let probabilities = try detecting.detectLanguage(heard).probabilities
-                guard let decided = LanguageDetection.decision(probabilities, heard: seconds, ended: ended) else { return [] }
+                guard let decided = LanguageDetection.decision(probabilities, heard: seconds, ended: ended, usual: usual) else { return [] }
                 try use(decided)
             }
             guard let language, let transcriber else { return waitingAnswers { _ in .nothing } }
@@ -317,6 +330,7 @@ private final class Outcome<T>: @unchecked Sendable {
 /// Transcribes chunks on a low-priority thread of this process; used by tests and tools.
 public final class InProcessChunkTranscriber: LiveChunkTranscriber, @unchecked Sendable {
     private let language: ConversationLanguage?
+    private let usual: ConversationLanguage?
     private let model: URL?
     private let detectsSpeech: Bool
     private let queue = DispatchQueue(label: "bekitzur.live-chunks", qos: .utility)
@@ -325,10 +339,12 @@ public final class InProcessChunkTranscriber: LiveChunkTranscriber, @unchecked S
 
     /// - Parameters:
     ///   - language: Nil to detect it from the first speech.
+    ///   - usual: For a recording that ends before detection is sure.
     ///   - model: A speech model to transcribe with instead of the language's; only with a language.
     ///   - detectsSpeech: Transcribe only where someone speaks; otherwise every chunk whole.
-    public init(language: ConversationLanguage?, model: URL? = nil, detectsSpeech: Bool = true) {
+    public init(language: ConversationLanguage?, usual: ConversationLanguage? = nil, model: URL? = nil, detectsSpeech: Bool = true) {
         self.language = language
+        self.usual = usual
         self.model = model
         self.detectsSpeech = detectsSpeech
     }
@@ -337,7 +353,7 @@ public final class InProcessChunkTranscriber: LiveChunkTranscriber, @unchecked S
         queue.async {
             self.waiting.append(done)
             if self.session == nil {
-                self.session = try? ChunkSession(language: self.language, model: self.model, detectsSpeech: self.detectsSpeech)
+                self.session = try? ChunkSession(language: self.language, usual: self.usual, model: self.model, detectsSpeech: self.detectsSpeech)
             }
             self.deliver(self.session?.answer(samples, at: offset) ?? [.failed])
         }
@@ -457,9 +473,10 @@ public enum LiveTranscriptionHelper {
 
     /// - Parameters:
     ///   - language: Nil to detect it from the first speech.
+    ///   - usual: For a recording that ends before detection is sure.
     ///   - model: A speech model to transcribe with instead of the language's; only with a language.
-    public static func serve(language: ConversationLanguage?, model: URL? = nil, detectsSpeech: Bool = true) -> Int32 {
-        guard let session = try? ChunkSession(language: language, model: model, detectsSpeech: detectsSpeech) else { return 1 }
+    public static func serve(language: ConversationLanguage?, usual: ConversationLanguage? = nil, model: URL? = nil, detectsSpeech: Bool = true) -> Int32 {
+        guard let session = try? ChunkSession(language: language, usual: usual, model: model, detectsSpeech: detectsSpeech) else { return 1 }
         let input = FileHandle.standardInput, output = FileHandle.standardOutput
         func send(_ answers: [LiveChunks.Answer]) -> Bool {
             for answer in answers {

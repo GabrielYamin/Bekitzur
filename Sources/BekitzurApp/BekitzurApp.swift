@@ -38,7 +38,8 @@ enum Entry {
             let argument = arguments.dropFirst(index + 1).first ?? ""
             let language = ConversationLanguage(rawValue: argument)
             guard language != nil || argument == LiveTranscriptionHelper.detect else { exit(2) }
-            exit(LiveTranscriptionHelper.serve(language: language))
+            let usual = arguments.dropFirst(index + 2).first.flatMap(ConversationLanguage.init(rawValue:))
+            exit(LiveTranscriptionHelper.serve(language: language, usual: usual))
         }
         if let index = arguments.firstIndex(of: AppRemoval.afterQuitArgument) {
             exit(AppRemoval.afterQuit(Array(arguments.dropFirst(index + 1))))

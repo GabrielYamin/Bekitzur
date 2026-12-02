@@ -21,6 +21,29 @@ struct LanguageDetectionTests {
         #expect(LanguageDetection.decision([.hebrew: 0.75, .english: 0.25], heard: 13, ended: true) == .hebrew)
     }
 
+    @Test func theUsualLanguageIsTheOneMostConversationsAreInTheNewestOnATie() {
+        let most = ConversationLanguage.usual(among: [.english, .hebrew, .hebrew])
+        let tie = ConversationLanguage.usual(among: [.english, .hebrew])
+        let none = ConversationLanguage.usual(among: [])
+        #expect(most == .hebrew)
+        #expect(tie == .english)
+        #expect(none == nil)
+    }
+
+    /// On 6 seconds of Hebrew speech, whisper gave English 0.90, and the Transcript came out in English, translated.
+    @Test func aRecordingThatEndsUnsureTakesTheUsualLanguage() {
+        let short = LanguageDetection.decision([.hebrew: 0.097, .english: 0.903], heard: 6, ended: true, usual: .hebrew)
+        let sure = LanguageDetection.decision([.hebrew: 0.03, .english: 0.97], heard: 6, ended: true, usual: .hebrew)
+        let firstEver = LanguageDetection.decision([.hebrew: 0.097, .english: 0.903], heard: 6, ended: true, usual: nil)
+        let stillRecording = LanguageDetection.decision([.hebrew: 0.097, .english: 0.903], heard: 6, ended: false, usual: .hebrew)
+        let thirtySeconds = LanguageDetection.decision([.hebrew: 0.4, .english: 0.6], heard: 30, ended: false, usual: .hebrew)
+        #expect(short == .hebrew)
+        #expect(sure == .english)
+        #expect(firstEver == .english)
+        #expect(stillRecording == nil)
+        #expect(thirtySeconds == .english)
+    }
+
     @Test func theTranscriptTakesTheAnswersLanguageOrKeepsTheAssumedOne() async throws {
         let cases: [(answered: ConversationLanguage?, expected: ConversationLanguage)] = [(.english, .english), (nil, .hebrew)]
         for (answered, expected) in cases {
