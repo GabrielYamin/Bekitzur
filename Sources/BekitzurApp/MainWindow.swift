@@ -141,20 +141,29 @@ struct MainWindow: View {
         }
     }
 
+    private func listRow(_ info: ConversationInfo) -> ListRow {
+        ListRow(
+            info: info,
+            people: model.searchEntries[info.id]?.everyone ?? [],
+            excerpt: model.filter.excerpt(title: info.displayTitle, entry: model.searchEntries[info.id])
+        )
+    }
+
     private var conversationList: some View {
         List(selection: $model.selection) {
             ForEach(DaySection.group(shownConversations, date: \.startedAt, now: Date()), id: \.section) { group in
                 Section(Self.title(of: group.section)) {
-                    ForEach(group.items) { info in
+                    ForEach(group.items.map(listRow)) { row in
+                        let info = row.info
                         VStack(alignment: .leading, spacing: 2) {
                             ConversationRow(
                                 info: info,
-                                people: model.searchEntries[info.id]?.everyone ?? [],
+                                people: row.people,
                                 timeOnly: group.section == .today || group.section == .yesterday,
                                 category: model.category(of: info),
                                 showsCategory: model.categoryFilter == .all
                             )
-                            if let excerpt = model.filter.excerpt(title: info.displayTitle, entry: model.searchEntries[info.id]) {
+                            if let excerpt = row.excerpt {
                                 SearchExcerpt(excerpt: excerpt).padding(.leading, 16)
                             }
                         }
@@ -234,6 +243,20 @@ struct RecordingTimer: View {
         TimelineView(.periodic(from: since, by: 1)) { context in
             Text(timestamp(max(0, context.date.timeIntervalSince(since)))).monospacedDigit()
         }
+    }
+}
+
+/// A Conversation's row in the list, identified by what its height depends on. The list kept a row's height when its
+/// content grew on screen, cutting off its second line once the Notes gave it a two-line title and avatars, until the
+/// rows were built again; a row whose height may have changed comes in as a new row, measured afresh.
+private struct ListRow: Identifiable {
+    let info: ConversationInfo
+    let people: [String]
+    let excerpt: ConversationFilter.Excerpt?
+
+    var id: String {
+        let busy = info.status == .recording || info.status == .processing
+        return "\(info.id)|\(busy)|\(info.title ?? "")|\(people.isEmpty)|\(excerpt != nil)"
     }
 }
 
