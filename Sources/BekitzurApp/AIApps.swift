@@ -58,12 +58,16 @@ enum AIApps {
     enum Agent: String, CaseIterable {
         case cursor = "Cursor"
         case claudeCode = "Claude Code"
+        case codex = "Codex"
 
         var skills: URL {
             let home = FileManager.default.homeDirectoryForCurrentUser
             return switch self {
             case .cursor: home.appending(path: ".cursor/skills")
             case .claudeCode: home.appending(path: ".claude/skills")
+            // CODEX_HOME moves Codex's folder, but only a terminal passes it along: opened from the Dock, the app gets ~/.codex.
+            case .codex: (ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(filePath: $0, directoryHint: .isDirectory) }
+                ?? home.appending(path: ".codex")).appending(path: "skills")
             }
         }
     }
@@ -75,13 +79,13 @@ enum AIApps {
         try MCPServer.skill(command: command, app: agent.rawValue).write(to: folder.appending(path: "SKILL.md"), atomically: true, encoding: .utf8)
     }
 
-    /// `--add-skill <cursor | claude-code>`: adds the skill from the terminal, as Settings does.
+    /// `--add-skill <cursor | claude-code | codex>`: adds the skill from the terminal, as Settings does.
     static let addSkillArgument = "--add-skill"
 
     static func addSkill(_ arguments: [String]) -> Int32 {
-        let agents: [String: Agent] = ["cursor": .cursor, "claude-code": .claudeCode]
+        let agents: [String: Agent] = ["cursor": .cursor, "claude-code": .claudeCode, "codex": .codex]
         guard let agent = arguments.first.flatMap({ agents[$0] }) else {
-            print("Bekitzur \(addSkillArgument) <cursor | claude-code>")
+            print("Bekitzur \(addSkillArgument) <cursor | claude-code | codex>")
             return 2
         }
         do {
