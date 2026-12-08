@@ -77,7 +77,7 @@ AI apps like Claude, Claude Code, and Cursor can use your Conversations with a f
 
 Its tools are `find_conversations`, `list_people`, `get_conversation` (details, Speakers, and Notes), `get_transcript` (all of it or a stretch), and `edit_notes`. Changes an AI app makes show in the Conversation's Chat tab, as changed by Claude or whichever app it was, with Undo, and the open app shows them right away.
 
-When an AI app can't use MCP servers, its agent can run the same tools from its terminal: `Bekitzur --tool <name> '<arguments as JSON>'`, with `Bekitzur --tools` listing them. **Add the skill** in Settings → AI apps adds a skill to Cursor, Claude Code, or Codex that tells the agent how, as does `~/Applications/Bekitzur.app/Contents/MacOS/Bekitzur --add-skill cursor` (or `claude-code`, or `codex`, which goes in `$CODEX_HOME/skills` when that's set). The setting, the log, and Undo work the same way.
+When an AI app can't use MCP servers, its agent can run the same tools from its terminal: `Bekitzur --tool <name> '<arguments as JSON>'`, with `Bekitzur --tools` listing them. **Add the skill** in Settings → AI apps adds a skill to Cursor, Claude Code, or Codex that tells the agent how, as does `~/Applications/Bekitzur.app/Contents/MacOS/Bekitzur --add-skill cursor` (or `claude-code`, or `codex`, which goes in `$CODEX_HOME/skills` when that's set). The setting, the log, and Undo work the same way. An agent whose terminal is sandboxed, as Cursor's is, has to run Bekitzur's commands outside the sandbox, which the skill tells it: inside, they can't read Bekitzur's settings or save changes.
 
 ## Uninstall
 
