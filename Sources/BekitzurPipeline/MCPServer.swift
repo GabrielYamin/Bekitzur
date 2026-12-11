@@ -22,6 +22,8 @@ public final class MCPServer {
     /// The user's own name, which the people in their Conversations leave out.
     let user: () -> String
     let allowed: () -> Bool
+    /// Asked when `allowed` says no: the setting couldn't be read, as in a sandboxed terminal, rather than being off.
+    let settingUnreadable: () -> Bool
     let didChange: (String) -> Void
     let now: () -> Date
     let log: (String) -> Void
@@ -33,6 +35,7 @@ public final class MCPServer {
         version: String,
         user: @escaping () -> String,
         allowed: @escaping () -> Bool,
+        settingUnreadable: @escaping () -> Bool = { false },
         didChange: @escaping (String) -> Void,
         now: @escaping () -> Date = Date.init,
         log: @escaping (String) -> Void = { _ in }
@@ -41,6 +44,7 @@ public final class MCPServer {
         self.version = version
         self.user = user
         self.allowed = allowed
+        self.settingUnreadable = settingUnreadable
         self.didChange = didChange
         self.now = now
         self.log = log
@@ -116,7 +120,7 @@ public final class MCPServer {
 
     /// A tool's text, and whether it failed, which the model sees to do better, as the protocol asks of a tool's errors.
     private func call(_ tool: Tool, with arguments: [String: Any]) -> (text: String, failed: Bool) {
-        guard allowed() else { return (Self.notAllowed, true) }
+        guard allowed() else { return (settingUnreadable() ? Self.unreadable : Self.notAllowed, true) }
         let conversation = arguments["conversation"] as? String
         log("AI apps: \(client ?? "an AI app") used \(tool.rawValue)" + (conversation.map { " on \($0)" } ?? ""))
         do {

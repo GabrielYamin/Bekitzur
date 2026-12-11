@@ -42,10 +42,10 @@ struct MCPServerTests {
         return (library, info.id)
     }
 
-    private func server(_ library: ConversationLibrary, allowed: Bool = true, changes: Changes = Changes()) -> MCPServer {
+    private func server(_ library: ConversationLibrary, allowed: Bool = true, unreadable: Bool = false, changes: Changes = Changes()) -> MCPServer {
         MCPServer(
-            store: library, version: "1.0", user: { "Gabriel" }, allowed: { allowed }, didChange: { changes.ids.append($0) },
-            now: { Self.monday.addingTimeInterval(86_400) }
+            store: library, version: "1.0", user: { "Gabriel" }, allowed: { allowed }, settingUnreadable: { unreadable },
+            didChange: { changes.ids.append($0) }, now: { Self.monday.addingTimeInterval(86_400) }
         )
     }
 
@@ -315,6 +315,21 @@ struct MCPServerTests {
         #expect(refused.text == MCPServer.notAllowed)
     }
 
+    /// In Cursor's sandboxed terminal, the setting read as never set, and the refusal told the agent the user had it off,
+    /// so it never ran the command again outside the sandbox.
+    @Test func aSettingThatCantBeReadIsntTakenForOff() throws {
+        let (library, _) = try library()
+        defer { try? FileManager.default.removeItem(at: library.root) }
+
+        let sandboxed = server(library, allowed: false, unreadable: true).call("list_people", arguments: [:], by: "Cursor")
+        let off = server(library, allowed: false, unreadable: false).call("list_people", arguments: [:], by: "Cursor")
+
+        #expect(sandboxed.failed)
+        #expect(sandboxed.text == MCPServer.unreadable)
+        #expect(sandboxed.text.contains("outside the sandbox"))
+        #expect(off.text == MCPServer.notAllowed)
+    }
+
     @Test func theToolsAreListedForTheTerminal() {
         let help = MCPServer.toolsHelp
 
@@ -333,6 +348,7 @@ struct MCPServerTests {
         #expect(skill.hasPrefix("---\nname: bekitzur\ndescription: Reads and edits the user's recorded meetings and calls"))
         #expect(skill.contains(#""/Users/dana/Applications/Bekitzur.app/Contents/MacOS/Bekitzur" --tool find_conversations '{"person": "Dana", "after": "2026-11-02"}' --as "Cursor""#))
         #expect(skill.contains(#"`"/Users/dana/Applications/Bekitzur.app/Contents/MacOS/Bekitzur" --tools` lists the tools"#))
+        #expect(skill.contains("Run them outside your terminal's sandbox, if it has one"))
     }
 
     @Test(arguments: [

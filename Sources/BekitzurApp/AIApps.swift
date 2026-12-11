@@ -11,11 +11,20 @@ enum AIApps {
             version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
             user: { UserDefaults.standard.string(forKey: "userName") ?? NSFullUserName() },
             allowed: { UserDefaults.standard.bool(forKey: MCPServer.allowedKey) },
+            settingUnreadable: { settingUnreadable },
             didChange: { id in
                 DistributedNotificationCenter.default().postNotificationName(MCPServer.changed, object: id, userInfo: nil, deliverImmediately: true)
             },
             log: { AppLog.write($0) }
         )
+    }
+
+    /// The setting reads as never set, but its file says it's on: an agent's sandboxed terminal can read files, not ask
+    /// the preferences daemon `UserDefaults` goes through.
+    private static var settingUnreadable: Bool {
+        guard UserDefaults.standard.object(forKey: MCPServer.allowedKey) == nil, let id = Bundle.main.bundleIdentifier else { return false }
+        let file = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Preferences/\(id).plist")
+        return NSDictionary(contentsOf: file)?[MCPServer.allowedKey] as? Bool == true
     }
 
     /// The command that starts Bekitzur's MCP server: this app, with `--mcp`.

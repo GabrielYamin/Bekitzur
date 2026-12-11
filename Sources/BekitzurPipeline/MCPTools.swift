@@ -35,6 +35,12 @@ extension MCPServer {
     Conversations" in Bekitzur's Settings, under AI apps, then try again.
     """
 
+    static let unreadable = """
+    Bekitzur couldn't read its settings, as happens when the command runs in a sandbox. Run it again outside the \
+    sandbox, with full access: Bekitzur reads its settings and the user's Conversations, and saves changes, in the \
+    user's Library.
+    """
+
     /// The tools as the protocol describes them, read from JSON.
     static var tools: [Any] {
         (try? JSONSerialization.jsonObject(with: Data(toolsJSON.utf8))) as? [Any] ?? []
@@ -91,7 +97,7 @@ extension MCPServer {
         \(run) find_conversations '{"person": "Dana", "after": "2026-11-02"}' --as "\(app)"
         ```
 
-        `\(list)` lists the tools and their arguments.
+        `\(list)` lists the tools and their arguments. Run them outside your terminal's sandbox, if it has one: Bekitzur reads its settings and the user's Conversations, and saves changes, in the user's Library, which a sandbox keeps from it.
 
         1. Find Conversations with `find_conversations` (words, a person, days), or the names `person` takes with `list_people`.
         2. Read one with `get_conversation` (its Notes, their item names like A2, and their version) and `get_transcript`, a stretch of minutes at a time for a long one.
