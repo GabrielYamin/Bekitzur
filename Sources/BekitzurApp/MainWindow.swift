@@ -33,6 +33,7 @@ struct MainWindow: View {
                         Task { await model.chooseRecordingsToImport() }
                     } label: {
                         Label("Import", systemImage: "square.and.arrow.down")
+                            .padding(.horizontal, 4)
                     }
                     .labelStyle(.titleAndIcon)
                     .help("Import a recording made elsewhere, like a voice memo, or a Conversation exported from Bekitzur")
