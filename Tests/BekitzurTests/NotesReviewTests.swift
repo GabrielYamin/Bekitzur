@@ -60,6 +60,45 @@ struct NotesReviewTests {
         #expect(NotesWriter.withoutTurnIDs("Move to the new client (in unbiased infra).") == "Move to the new client (in unbiased infra).")
     }
 
+    @Test func anOwnerAndDueAfterAnActionItemsTextAreLeftOut() {
+        let item = ActionItem(text: "Send the report to Maya. Owner: Dana. Due: null", owner: "Dana", duePhrase: nil, dueDate: nil, sourceTurns: ["T004"], quote: "…")
+        let blankDue = ActionItem(text: "Start on the port in the coming days. Owner: Avi. Due:", owner: "Avi", duePhrase: "in the coming days", dueDate: nil, sourceTurns: ["T005"], quote: "…")
+
+        let cleaned = NotesWriter.withoutOwnerAndDue(item)
+        let cleanedBlankDue = NotesWriter.withoutOwnerAndDue(blankDue)
+
+        #expect(cleaned.text == "Send the report to Maya.")
+        #expect(cleaned.owner == "Dana")
+        #expect(cleaned.duePhrase == nil)
+        #expect(cleanedBlankDue.text == "Start on the port in the coming days.")
+        #expect(cleanedBlankDue.duePhrase == "in the coming days")
+    }
+
+    @Test func anOwnerOrDueInTheTextFillsOnlyAnEmptyField() {
+        let empty = ActionItem(text: "Book the room. Owner: Ron. Due: by 5:30 on Thursday.", owner: nil, duePhrase: nil, dueDate: nil, sourceTurns: ["T006"], quote: "…")
+        let given = ActionItem(text: "Book the room. Owner: Ron.", owner: "Jordan", duePhrase: nil, dueDate: nil, sourceTurns: ["T006"], quote: "…")
+
+        let filled = NotesWriter.withoutOwnerAndDue(empty)
+        let kept = NotesWriter.withoutOwnerAndDue(given)
+
+        #expect(filled.text == "Book the room.")
+        #expect(filled.owner == "Ron")
+        #expect(filled.duePhrase == "by 5:30 on Thursday")
+        #expect(kept.text == "Book the room.")
+        #expect(kept.owner == "Jordan")
+    }
+
+    @Test func anOwnerThatsPartOfTheTextStays() {
+        let texts = ["Ask the repo owner: Dana, about access.", "Owner: Dana", "לשלוח את הדוח למאיה עד יום חמישי."]
+
+        let cleaned = texts.map { NotesWriter.withoutOwnerAndDue(ActionItem(text: $0, owner: nil, duePhrase: nil, dueDate: nil, sourceTurns: ["T007"], quote: "…")) }
+        let cleanedTexts = cleaned.map(\.text)
+        let owners = cleaned.compactMap(\.owner)
+
+        #expect(cleanedTexts == texts)
+        #expect(owners.isEmpty)
+    }
+
     @Test func eachOpenQuestionComesWithWhatWasSaidFromWhereItWasAsked() {
         var turns = self.turns
         turns[4].text = (1...400).map { "w\($0)" }.joined(separator: " ")
