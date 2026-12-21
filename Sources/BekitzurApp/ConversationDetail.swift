@@ -69,9 +69,23 @@ struct ConversationDetail: View {
             .font(.callout)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-            if info.status == .unreviewed || info.status == .reviewed {
-                CategoryChip(model: model, info: info).padding(.top, 2)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    chip
+                    Spacer(minLength: 8)
+                    actions(showingTitles: true)
+                }
+                HStack(spacing: 8) {
+                    chip
+                    Spacer(minLength: 8)
+                    actions(showingTitles: false)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    chip
+                    actions(showingTitles: true)
+                }
             }
+            .padding(.top, 2)
             if isSeparating {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
@@ -93,7 +107,7 @@ struct ConversationDetail: View {
         result?.everyone ?? []
     }
 
-    /// The four views in the middle of the toolbar, and on its right what's done with the whole Conversation.
+    /// The four views, in the middle of the toolbar.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if let result, info.status == .unreviewed || info.status == .reviewed {
@@ -108,7 +122,18 @@ struct ConversationDetail: View {
                 .labelsHidden()
             }
         }
-        ToolbarItemGroup(placement: .primaryAction) {
+    }
+
+    @ViewBuilder
+    private var chip: some View {
+        if info.status == .unreviewed || info.status == .reviewed {
+            CategoryChip(model: model, info: info)
+        }
+    }
+
+    /// What's done with the whole Conversation, on the category's row: as icons in the toolbar, people didn't find them.
+    private func actions(showingTitles: Bool) -> some View {
+        HStack(spacing: 8) {
             if result != nil {
                 Menu {
                     Button("Copy Notes") { model.copyNotes(info.id) }
@@ -116,24 +141,23 @@ struct ConversationDetail: View {
                     Divider()
                     Button("Export…") { Task { await model.export(info.id) } }
                 } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
+                    PageButtonLabel(title: "Share", systemImage: "square.and.arrow.up", opensMenu: true, showsTitle: showingTitles)
                 }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
                 .help("Copy the Notes or the Transcript, or export the Conversation")
                 if info.status == .unreviewed {
-                    Button {
-                        model.markReviewed(info.id)
-                    } label: {
-                        Label("Done", systemImage: "checkmark")
-                    }
-                    .labelStyle(.titleAndIcon)
-                    .help("Done reviewing")
+                    PageButton(title: "Done", systemImage: "checkmark", showsTitle: showingTitles) { model.markReviewed(info.id) }
+                        .help("Done reviewing")
                 }
             }
-            moreMenu
+            moreMenu(showingTitle: showingTitles)
         }
     }
 
-    private var moreMenu: some View {
+    private func moreMenu(showingTitle: Bool) -> some View {
         Menu {
             if info.status == .reviewed {
                 Button("Mark as not reviewed") { model.markUnreviewed(info.id) }
@@ -153,9 +177,12 @@ struct ConversationDetail: View {
             Button("Delete", role: .destructive) { model.delete(info.id) }
                 .disabled(info.status == .recording || info.status == .processing)
         } label: {
-            Label("More", systemImage: "ellipsis")
+            PageButtonLabel(title: "More", systemImage: "ellipsis", showsTitle: showingTitle)
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
+        .fixedSize()
         .help("More")
     }
 
