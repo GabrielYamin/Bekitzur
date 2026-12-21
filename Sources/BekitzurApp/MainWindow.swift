@@ -97,8 +97,7 @@ struct MainWindow: View {
 
     /// The Conversations the categories column, the People menu, and search leave.
     private var shownConversations: [ConversationInfo] {
-        let picked = model.categoryFilter, categories = model.categories
-        let inCategory = picked == .all ? model.conversations : model.conversations.filter { picked.matches($0, among: categories) }
+        let inCategory = model.conversationsInCategory
         guard model.filter.isActive else { return inCategory }
         return inCategory.filter { model.filter.matches(title: $0.displayTitle, entry: model.searchEntries[$0.id]) }
     }
@@ -127,11 +126,15 @@ struct MainWindow: View {
                 description: Text("Record or import one above, or drop a recording or an exported Conversation here.")
             )
         } else if shownConversations.isEmpty, model.filter.isActive {
-            ContentUnavailableView(
-                "No matching Conversations",
-                systemImage: "magnifyingglass",
-                description: Text("A Conversation shows when everyone picked in People is in it and the search is in its title, Notes, or Transcript.")
-            )
+            ContentUnavailableView {
+                Label("No matching Conversations", systemImage: "magnifyingglass")
+            } description: {
+                Text("A Conversation shows when everyone picked in People is in it and the search is in its title, Notes, or Transcript.")
+            } actions: {
+                if model.categoryFilter != .all {
+                    Button("Search All Conversations") { model.categoryFilter = .all }
+                }
+            }
         } else if shownConversations.isEmpty {
             ContentUnavailableView(
                 model.categoryFilter == .uncategorized ? "Every Conversation has a category" : "No Conversations in this category",

@@ -394,8 +394,11 @@
 "Same as the Mac" = "כמו ב-Mac";
 "Save" = "שמירה";
 "Save the changes (⌘S)" = "שמירת השינויים (⌘S)";
+"Search %@" = "חיפוש בתוך %@";
+"Search All Conversations" = "חיפוש בכל השיחות";
 "Search Conversations" = "חיפוש בשיחות";
 "Search Conversations (⌥⌘F)" = "חיפוש בשיחות (⌥⌘F)";
+"Search Uncategorized" = "חיפוש בשיחות ללא קטגוריה";
 "Select a Conversation" = "בחירת שיחה";
 "Send" = "שליחה";
 "Send a test notification" = "שליחת עדכון לבדיקה";

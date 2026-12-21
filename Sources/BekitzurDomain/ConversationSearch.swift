@@ -74,11 +74,18 @@ public struct ConversationFilter: Sendable, Equatable {
         public var after: String
     }
 
-    /// Everyone in the Conversations, by how many they're in, then by name.
-    public static func people(in entries: some Sequence<SearchEntry>) -> [(name: String, conversations: Int)] {
+    /// Everyone in the Conversations, by how many they're in, then by name, then anyone picked who isn't in them, in none,
+    /// so they can be unpicked.
+    public static func people(in entries: some Sequence<SearchEntry>, keeping picked: [String] = []) -> [(name: String, conversations: Int)] {
         var counts: [String: Int] = [:]
         for entry in entries { for name in entry.people { counts[name, default: 0] += 1 } }
-        return counts.map { ($0.key, $0.value) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.localizedCompare($1.0) == .orderedAscending }
+        var found: [(name: String, conversations: Int)] = counts.map { (name: $0.key, conversations: $0.value) }
+        found.sort { first, second in
+            if first.conversations != second.conversations { return first.conversations > second.conversations }
+            return first.name.localizedCompare(second.name) == .orderedAscending
+        }
+        let unfound: [(name: String, conversations: Int)] = picked.filter { counts[$0] == nil }.map { (name: $0, conversations: 0) }
+        return found + unfound
     }
 
     private static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
