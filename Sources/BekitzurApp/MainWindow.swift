@@ -28,7 +28,7 @@ struct MainWindow: View {
                 }
                 // Without the views in the middle, primary actions sit beside Record.
                 ToolbarSpacer(.flexible, placement: .primaryAction)
-                ToolbarItemGroup(placement: .primaryAction) {
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task { await model.chooseRecordingsToImport() }
                     } label: {
@@ -36,6 +36,10 @@ struct MainWindow: View {
                     }
                     .labelStyle(.titleAndIcon)
                     .help("Import a recording made elsewhere, like a voice memo, or a Conversation exported from Bekitzur")
+                }
+                // Items side by side share one glass capsule.
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         model.showSettings()
                     } label: {
