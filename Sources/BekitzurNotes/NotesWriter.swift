@@ -50,12 +50,12 @@ public struct NotesWriter {
         )
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard var draft = try? decoder.decode(Notes.self, from: Data(completion.text.utf8)).withoutTurnIDsInText else {
+        guard var draft = try? decoder.decode(Notes.self, from: Data(completion.text.utf8)).withoutTurnIDsInText.withoutOwnerAndDueInText else {
             throw NotesWriterError.unreadableOutput(completion.text)
         }
         draft.language = notesLanguage
         var notes = reviewed(draft, turns: turns)
-        notes = covering(written, by: user, in: notes, turns: turns, language: notesLanguage).withoutTurnIDsInText
+        notes = covering(written, by: user, in: notes, turns: turns, language: notesLanguage).withoutTurnIDsInText.withoutOwnerAndDueInText
         for i in notes.actionItems.indices {
             let due = notes.actionItems[i].duePhrase.flatMap { DueDateResolver.due($0, from: date, calendar: calendar) }
             notes.actionItems[i].dueDate = due?.date
@@ -453,6 +453,24 @@ public struct NotesWriter {
         text.replacing(/\s*\((T\d+(,\s*)?)+\)\s*$/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// An Action Item without the owner and due phrase that the model sometimes writes after its text, like
+    /// "Owner: Dana. Due: null", copying its fields; a name or phrase there fills its field when that's empty.
+    static func withoutOwnerAndDue(_ item: ActionItem) -> ActionItem {
+        var item = item
+        while let field = item.text.firstMatch(of: /\s*\b(Owner|Due):\s*((?:\d:\d|[^.,;:])*?)\s*\.?\s*$/),
+              field.range.lowerBound > item.text.startIndex {
+            let value = String(field.output.2)
+            let given = ["", "null", "none"].contains(value.lowercased()) ? nil : value
+            if field.output.1 == "Owner" {
+                item.owner = item.owner ?? given
+            } else {
+                item.duePhrase = item.duePhrase ?? given
+            }
+            item.text.removeSubrange(field.range)
+        }
+        return item
+    }
+
     /// Merges consecutive segments by the same Speaker into numbered turns.
     public static func turns(from transcript: Transcript) -> [Turn] {
         var turns: [Turn] = []
@@ -549,6 +567,12 @@ private extension Notes {
         for i in notes.decisions.indices { notes.decisions[i].text = NotesWriter.withoutTurnIDs(notes.decisions[i].text) }
         for i in notes.actionItems.indices { notes.actionItems[i].text = NotesWriter.withoutTurnIDs(notes.actionItems[i].text) }
         for i in notes.openQuestions.indices { notes.openQuestions[i].text = NotesWriter.withoutTurnIDs(notes.openQuestions[i].text) }
+        return notes
+    }
+
+    var withoutOwnerAndDueInText: Notes {
+        var notes = self
+        notes.actionItems = notes.actionItems.map(NotesWriter.withoutOwnerAndDue)
         return notes
     }
 }
