@@ -392,21 +392,11 @@ struct CategoryChip: View {
             .fixedSize()
             .help(help(suggested: suggested, proposed: proposed != nil))
             if suggested {
-                Button {
-                    model.keepCategory(of: info.id)
-                } label: {
-                    Label("Keep", systemImage: "checkmark")
-                }
-                .controlSize(.small)
-                .help("Keep the suggested category")
+                PageButton(title: "Keep", systemImage: "checkmark") { model.keepCategory(of: info.id) }
+                    .help("Keep the suggested category")
             } else if proposed != nil {
-                Button {
-                    model.addNewCategory(of: info.id)
-                } label: {
-                    Label("Add", systemImage: "plus")
-                }
-                .controlSize(.small)
-                .help("Make this category, for this Conversation")
+                PageButton(title: "Add", systemImage: "plus") { model.addNewCategory(of: info.id) }
+                    .help("Make this category, for this Conversation")
             }
         }
         .alert("New Category", isPresented: $naming) {
@@ -450,10 +440,62 @@ private struct CategoryChipLabel: View {
         }
         .font(.callout)
         .foregroundStyle(color == nil ? .secondary : .primary)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 3)
+        .modifier(PageCapsuleInsets())
         .overlay(Capsule().strokeBorder(.separator, style: StrokeStyle(lineWidth: 1, dash: note == nil ? [] : [3, 2])))
         .contentShape(Capsule())
+    }
+}
+
+/// A button on the Conversation's page, beside the category chip.
+struct PageButton: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var showsTitle = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            PageButtonLabel(title: title, systemImage: systemImage, showsTitle: showsTitle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+    }
+}
+
+/// A button's label on the Conversation's page, beside the category chip: drawn like it and as tall, and filled, since it
+/// does something.
+struct PageButtonLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var opensMenu = false
+    var showsTitle = true
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: systemImage)
+            if showsTitle { Text(title) }
+            if opensMenu { Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.tertiary) }
+        }
+        .font(.callout.weight(.medium))
+        .modifier(PageCapsuleInsets())
+        .background(.quaternary, in: Capsule())
+        .overlay(Capsule().strokeBorder(.separator))
+        .contentShape(Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+    }
+}
+
+/// The room inside the capsules of the category chip and the buttons beside it, which makes them all as tall: a line of
+/// their text, which some icons, like Share's, are taller than.
+private struct PageCapsuleInsets: ViewModifier {
+    @ScaledMetric(relativeTo: .callout) private var lineHeight: CGFloat = 15
+
+    func body(content: Content) -> some View {
+        content
+            .frame(height: lineHeight)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3)
     }
 }
 
