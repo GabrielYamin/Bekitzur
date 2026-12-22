@@ -20,18 +20,26 @@ struct MainWindow: View {
                     ContentUnavailableView("Select a Conversation", systemImage: "text.bubble")
                 }
             }
-            // In the detail's part of the toolbar, with the Conversation's own items, so they're laid out together: above
-            // the sidebar, Record and Import didn't fit beside its button.
+            // In the detail's part of the toolbar, either side of the Conversation's views: above the sidebar, Record and
+            // Import didn't fit beside its button.
             .toolbar {
-                ToolbarItemGroup(placement: .navigation) {
+                ToolbarItem(placement: .navigation) {
                     RecordButton(model: model)
+                }
+                // Without the views in the middle, primary actions sit beside Record.
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         Task { await model.chooseRecordingsToImport() }
                     } label: {
                         Label("Import", systemImage: "square.and.arrow.down")
+                            .padding(.horizontal, 4)
                     }
+                    .labelStyle(.titleAndIcon)
                     .help("Import a recording made elsewhere, like a voice memo, or a Conversation exported from Bekitzur")
                 }
+                // Items side by side share one glass capsule.
+                ToolbarSpacer(.fixed, placement: .primaryAction)
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         model.showSettings()
