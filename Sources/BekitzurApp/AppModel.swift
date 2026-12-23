@@ -2017,6 +2017,11 @@ final class AppModel {
         categories.of(info)
     }
 
+    /// The Conversations in what the categories column picked, which the People menu and search narrow.
+    var conversationsInCategory: [ConversationInfo] {
+        categoryFilter == .all ? conversations : conversations.filter { categoryFilter.matches($0, among: categories) }
+    }
+
     /// The user's choice, which is no longer a suggestion; nil for none, which also turns down a category to make.
     func setCategory(_ id: UUID?, of conversation: String) {
         update(conversation) {

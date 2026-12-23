@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Above the Conversation list, a search field that's always there, for titles, Notes, and Transcripts (⌥⌘F; ⌘F is Find
 /// in the Transcript), with the People filter inside it, which shows only Conversations with everyone picked, and
-/// Refresh beside it. While people are picked, a line under it says who, since the filter is only an icon.
+/// Refresh beside it; both look only in the category picked. While people are picked, a line under it says who, since
+/// the filter is only an icon.
 struct ConversationListHeader: View {
     @Bindable var model: AppModel
     @ViewState private var picking = false
@@ -21,7 +22,7 @@ struct ConversationListHeader: View {
                     .buttonStyle(.plain)
                     .keyboardShortcut("f", modifiers: [.command, .option])
                     .help("Search Conversations (⌥⌘F)")
-                    TextField("Search Conversations", text: $model.filter.query)
+                    TextField(searchPrompt, text: $model.filter.query)
                         .textFieldStyle(.plain)
                         .focused($focused)
                         .onExitCommand {
@@ -74,6 +75,19 @@ struct ConversationListHeader: View {
         }
     }
 
+    /// Where the search looks: the category picked, or every Conversation.
+    private var searchPrompt: String {
+        switch model.categoryFilter {
+        case .all:
+            return String(localized: "Search Conversations")
+        case .uncategorized:
+            return String(localized: "Search Uncategorized")
+        case .category(let id):
+            guard let category = model.categories.first(where: { $0.id == id }) else { return String(localized: "Search Conversations") }
+            return String(localized: "Search \(category.name)")
+        }
+    }
+
     /// Who's picked, for the line under the field.
     private var peopleLabel: String {
         let people = model.filter.people
@@ -104,12 +118,13 @@ struct SearchExcerpt: View {
     }
 }
 
-/// Everyone named in the Conversations, but the user, with how many Conversations each is in.
+/// Everyone named in the category's Conversations, but the user, with how many of them each is in.
 private struct PeopleChecklist: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        let people = ConversationFilter.people(in: model.searchEntries.values)
+        let entries = model.conversationsInCategory.compactMap { model.searchEntries[$0.id] }
+        let people = ConversationFilter.people(in: entries, keeping: model.filter.people)
         VStack(alignment: .leading, spacing: 6) {
             Text("Conversations with").font(.headline)
             if people.isEmpty {

@@ -82,4 +82,14 @@ struct ConversationSearchTests {
         #expect(people.map(\.name) == ["Avi", "Bar", "Dana"])
         #expect(people.map(\.conversations) == [2, 1, 1])
     }
+
+    /// Picked in another category, someone stays in the People menu, so they can be unpicked.
+    @Test func someonePickedWhosInNoneOfTheConversationsComesLast() {
+        let entries = [SearchEntry(people: ["Dana", "Avi"], lines: []), SearchEntry(people: ["Avi"], lines: [])]
+
+        let people = ConversationFilter.people(in: entries, keeping: ["Maya", "Avi"])
+
+        #expect(people.map(\.name) == ["Avi", "Dana", "Maya"])
+        #expect(people.map(\.conversations) == [2, 1, 0])
+    }
 }
