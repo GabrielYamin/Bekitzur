@@ -100,7 +100,7 @@ private struct IdlePanel: View {
         } label: {
             Label(model.callToRecord == nil ? "Start recording" : "Record this call", systemImage: "record.circle").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.glassProminent)
         .tint(.red)
         .controlSize(.large)
         .disabled(model.voiceSample != .idle && !model.voiceSample.isFinished)
@@ -189,7 +189,7 @@ private struct RecordingPanel: View {
         } label: {
             Label("Stop and write Notes", systemImage: "stop.fill").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.glassProminent)
         .tint(.red)
         .controlSize(.large)
         .hoverLight()
