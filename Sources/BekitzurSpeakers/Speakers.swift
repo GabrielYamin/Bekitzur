@@ -71,14 +71,16 @@ public enum Speakers {
     /// Gives each stretch of the Transcript the Speaker talking at that moment, splitting a segment wherever the
     /// Speaker changes between its words. A word between turns goes to the nearest turn within a second, or else
     /// keeps the Speaker of the words around it. Segments without word times go to whoever talks most during them.
-    /// A stretch transcribed from one of a call's tracks goes to the voices heard in that track, and one from the
-    /// microphone that goes to a voice also in the system audio is left out: the system audio's Transcript has that
-    /// person's words, and what the microphone makes of them is what's left of their voice, sometimes misheard, or
-    /// speech recognition's "תודה רבה" over near silence.
+    /// A stretch transcribed from one of a call's tracks goes to the voices heard in that track, and the microphone's
+    /// words that go to a voice also in the system audio are left out while anyone talks there: they're a copy of what
+    /// the system audio's Transcript has, often misheard, and sometimes of someone else than the voice they went to.
+    /// The words of people only the microphone hears always stay, and so do those of someone in both while no one talks
+    /// in the system audio, as when they're muted on the call.
     public static func attribute(_ segments: [TranscriptSegment], turns allTurns: [SpeakerTurn], speakers: [Speaker]) -> [TranscriptSegment] {
         let names = Dictionary(uniqueKeysWithValues: speakers.map { ($0.voice, $0.displayName) })
         let byInput = Dictionary(grouping: allTurns.filter { $0.input != nil }, by: { $0.input! })
-        let inSystemAudio = Set((byInput[.systemAudio] ?? []).compactMap { names[$0.voice] })
+        let systemAudio = byInput[.systemAudio] ?? []
+        let inSystemAudio = Set(systemAudio.compactMap { names[$0.voice] })
         var result: [TranscriptSegment] = []
         for segment in segments {
             let turns = segment.input.flatMap { byInput[$0] } ?? allTurns
@@ -98,11 +100,17 @@ public enum Speakers {
                 if let label = labels[i] { next = label } else { labels[i] = next }
             }
 
+            let copies = words.indices.map { i -> Bool in
+                guard segment.input == .microphone, let label = labels[i], inSystemAudio.contains(label) else { return false }
+                let time = moment(of: words[i])
+                return systemAudio.contains { distance(time, $0) <= 1 }
+            }
+
             var runStart = 0
-            for i in 1...words.count where i == words.count || labels[i] != labels[runStart] {
+            for i in 1...words.count where i == words.count || labels[i] != labels[runStart] || copies[i] != copies[runStart] {
                 let run = Array(words[runStart..<i])
                 defer { runStart = i }
-                if segment.input == .microphone, let label = labels[runStart], inSystemAudio.contains(label) { continue }
+                if copies[runStart] { continue }
                 result.append(TranscriptSegment(
                     start: run.first!.start,
                     end: run.last!.end,

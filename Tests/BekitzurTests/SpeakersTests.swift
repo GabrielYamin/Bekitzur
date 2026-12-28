@@ -59,6 +59,34 @@ struct SpeakersTests {
         #expect(Speakers.speakers(from: turns).map(\.speechSeconds) == [24, 19])
     }
 
+    /// Someone beside the recording Mac who's on the call from another computer: the microphone hears them, and so does
+    /// the call, which changes how they sound, so the two are only somewhat alike (0.5 here) but talk together.
+    @Test func aVoiceSomewhatAlikeThatTalksWhenTheOtherDoesIsOnePerson() {
+        let beside = [turn("S1", 10.2, 20, [0.5, 0.866, 0]), turn("S1", 40, 55, [0.5, 0.866, 0])]
+        let call = [turn("S1", 10, 20.3, guest), turn("S1", 40.2, 55.1, guest), turn("S2", 22, 38, [0, 0, 1])]
+
+        let turns = SpeakerSeparation.sides(user: beside, other: call)
+
+        #expect(Set(turns.map(\.voice)) == ["system S1", "system S2"])
+    }
+
+    /// As alike, but one after the other, as two people talk.
+    @Test func aVoiceSomewhatAlikeThatTalksInTurnIsAnotherPerson() {
+        let user = [turn("S1", 21, 39, [0.5, 0.866, 0]), turn("S1", 54, 70, [0.5, 0.866, 0])]
+        let call = [turn("S1", 10, 21.5, guest), turn("S1", 39, 55, guest)]
+
+        let turns = SpeakerSeparation.sides(user: user, other: call)
+
+        #expect(Set(turns.map(\.voice)) == ["system S1", "microphone S1"])
+    }
+
+    /// Talking over someone the whole time doesn't make two voices that are nothing alike one person.
+    @Test func aVoiceNothingAlikeThatTalksWhenTheOtherDoesIsAnotherPerson() {
+        let turns = SpeakerSeparation.sides(user: [turn("S1", 10, 20, user)], other: [turn("S1", 9, 21, guest)])
+
+        #expect(Set(turns.map(\.voice)) == ["system S1", "microphone S1"])
+    }
+
     /// The timeline hears a fourth voice for 4 of about 900 seconds of speech, and it is one of the other three.
     @Test func aBriefVoiceOnlyTheTimelineHeardIsNoSpeakerInALongConversation() {
         let identities = [turn("Ron", 0, 300, user), turn("Tal", 300, 600, guest), turn("Maya", 600, 900, [0, 0, 1])]

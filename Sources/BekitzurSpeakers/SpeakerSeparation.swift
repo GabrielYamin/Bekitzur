@@ -155,12 +155,18 @@ public enum SpeakerSeparation {
     /// but a voice in the microphone whose fingerprint is a voice in the system audio is that person: someone in the
     /// room who also joined the call, or what's left of the other side in the microphone. Voices left from the other
     /// side match theirs well above `sameVoice`, and different people well below it.
+    ///
+    /// Someone beside the recording Mac who's on the call from another computer sounds different in each, near one
+    /// microphone and through another and the call. A voice only somewhat alike (`maybeSameVoice`) is theirs when the
+    /// two also talk at the same times (`talkTogether`).
     static func sides(user: [SpeakerTurn], other: [SpeakerTurn]) -> [SpeakerTurn] {
-        let otherVoices = Dictionary(grouping: other, by: \.voice).mapValues(Speakers.weightedMean)
+        let otherTurns = Dictionary(grouping: other, by: \.voice)
+        let otherVoices = otherTurns.mapValues(Speakers.weightedMean)
         let same = Dictionary(grouping: user, by: \.voice).compactMapValues { turns -> String? in
             let fingerprint = Speakers.weightedMean(turns)
-            let best = otherVoices.map { ($0.key, Speakers.cosine(fingerprint, $0.value)) }.max { $0.1 < $1.1 }
-            return best.flatMap { $0.1 >= sameVoice ? $0.0 : nil }
+            let alike = otherVoices.map { ($0.key, Speakers.cosine(fingerprint, $0.value)) }.sorted { $0.1 > $1.1 }
+            if let best = alike.first, best.1 >= sameVoice { return best.0 }
+            return alike.first { $0.1 >= maybeSameVoice && talkTogether(turns, otherTurns[$0.0] ?? []) }?.0
         }
         let relabeled = user.map {
             SpeakerTurn(voice: same[$0.voice].map { "system \($0)" } ?? "microphone \($0.voice)", start: $0.start, end: $0.end, embedding: $0.embedding, input: .microphone)
@@ -170,4 +176,25 @@ public enum SpeakerSeparation {
 
     /// The fingerprint similarity from which a voice in each input is one person.
     static let sameVoice: Float = 0.55
+
+    /// The fingerprint similarity from which a voice in each input is one person if they also talk at the same times.
+    /// Different people have scored up to 0.48, so it takes both.
+    static let maybeSameVoice: Float = 0.4
+
+    /// Whether a microphone voice talks almost only while a system audio voice does, and that one mostly while the
+    /// microphone's does. Both ways, since someone who only says "yes" while another person explains talks almost only
+    /// while they do.
+    static func talkTogether(_ microphone: [SpeakerTurn], _ system: [SpeakerTurn]) -> Bool {
+        share(of: microphone, during: system) >= 0.75 && share(of: system, during: microphone) >= 0.5
+    }
+
+    /// How much of the time in `turns` is within half a second of `others`: each input's turns start and end a little
+    /// differently.
+    static func share(of turns: [SpeakerTurn], during others: [SpeakerTurn]) -> Double {
+        let total = turns.map(\.duration).reduce(0, +)
+        guard total > 0 else { return 0 }
+        let around = others.map { ($0.start - 0.5)...($0.end + 0.5) }
+        let apart = removing(around, from: turns.map { $0.start...$0.end })
+        return 1 - apart.map { $0.upperBound - $0.lowerBound }.reduce(0, +) / total
+    }
 }

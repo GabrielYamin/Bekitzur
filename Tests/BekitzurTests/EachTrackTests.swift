@@ -82,4 +82,30 @@ struct EachTrackTests {
         #expect(attributed.map(\.text) == ["שתי הערות", "בדיוק"])
         #expect(attributed.map(\.speaker) == ["Speaker 1", "Speaker 2"])
     }
+
+    /// Someone beside the recording Mac who's on the call too: their words are left out of the microphone while anyone
+    /// talks in the call, also when they're a copy of someone else's (at 13 seconds). Someone else in the room talking
+    /// over them keeps theirs, and so do they while the call is quiet, as when they're muted there.
+    @Test func onlyCopiesOfTheCallAreLeftOutOfTheMicrophone() {
+        let turns = [
+            SpeakerTurn(voice: "system S1", start: 0, end: 10, embedding: [1, 0, 0], input: .systemAudio),
+            SpeakerTurn(voice: "system S1", start: 0, end: 4, embedding: [1, 0, 0], input: .microphone),
+            SpeakerTurn(voice: "microphone S2", start: 5, end: 6, embedding: [0, 1, 0], input: .microphone),
+            SpeakerTurn(voice: "system S3", start: 12, end: 15, embedding: [0, 0, 1], input: .systemAudio),
+            SpeakerTurn(voice: "system S1", start: 12.8, end: 14, embedding: [1, 0, 0], input: .microphone),
+            SpeakerTurn(voice: "system S1", start: 20, end: 22, embedding: [1, 0, 0], input: .microphone),
+        ]
+        let segments = [
+            segment([(2.0, "נתחיל"), (2.4, "עכשיו")], input: .systemAudio),
+            segment([(2.0, "נתחיל"), (2.4, "עכשו"), (5.2, "רגע"), (5.5, "אחד")], input: .microphone),
+            segment([(13.0, "קודם"), (13.4, "כול")], input: .systemAudio),
+            segment([(13.1, "קוד"), (13.4, "כל")], input: .microphone),
+            segment([(20.5, "אני"), (20.9, "מושתק")], input: .microphone),
+        ]
+
+        let attributed = Speakers.attribute(segments, turns: turns, speakers: Speakers.speakers(from: turns))
+
+        #expect(attributed.map(\.text) == ["נתחיל עכשיו", "רגע אחד", "קודם כול", "אני מושתק"])
+        #expect(attributed.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 3", "Speaker 1"])
+    }
 }
