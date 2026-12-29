@@ -39,6 +39,12 @@ public struct ModelStore: Sendable {
         files.allSatisfy { installed($0) != nil }
     }
 
+    /// The models to download without asking: what's missing on a Mac where the app already works, as after an update
+    /// that changed a model. None while it can't work yet, since a first install asks before downloading everything.
+    public func updates(_ files: [ModelFile] = ModelFile.all) -> [ModelFile] {
+        usable(files.filter(\.required)) ? missing(files) : []
+    }
+
     /// Bytes still to download for these models, less what their partial downloads hold.
     public func remainingBytes(_ files: [ModelFile]) -> Int64 {
         files.filter { !has($0) }.reduce(0) { total, file in

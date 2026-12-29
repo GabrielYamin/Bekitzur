@@ -47,13 +47,17 @@ extension ModelFile {
         bytes: 1_624_555_275
     )
 
-    /// Regular Whisper, which also detects the language.
+    /// TheStage AI's TheWhisper, a fine-tune of Whisper large-v3-turbo, which also detects the language. Someone else
+    /// converted it to whisper.cpp's format; every weight was compared with TheStage AI's own, of December 2026. An
+    /// earlier conversion on Hugging Face has the weights from before, which can't tell Hebrew.
     public static let englishSpeech = ModelFile(
         name: "English speech model",
-        path: "whisper-large-v3-turbo-ggml/ggml-large-v3-turbo.bin",
-        url: URL(string: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin")!,
-        sha256: "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
-        bytes: 1_624_555_275
+        path: "thewhisper-large-v3-turbo-ggml/ggml-model.bin",
+        url: URL(string: "https://huggingface.co/cstr/thewhisper-large-v3-turbo-GGML/resolve/6ca65424f45f7b73365e2808cfa74d7d62cc3be8/thewhisper-large-v3-turbo-f16.bin")!,
+        sha256: "8f2db0786bdf237c7f69039ddf56ca49fe7383e550e9393a5eca1e87c13383d3",
+        bytes: 1_624_575_106,
+        // OpenAI's Whisper large-v3-turbo, up to 0.10.3.
+        replaces: ["whisper-large-v3-turbo-ggml/ggml-large-v3-turbo.bin"]
     )
 
     /// Google's QAT Q4_0 GGUF of Gemma 4 26B-A4B, saved under the name the app loads.
