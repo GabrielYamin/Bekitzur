@@ -130,7 +130,7 @@ public enum OverlapSeparation {
         resources: Resources
     ) async throws -> Separated? {
         let turns = if let call {
-            try await SpeakerSeparation.turns(in: samples, microphone: call.microphone, system: call.system, people: people)
+            try await SpeakerSeparation.turns(in: samples, microphone: call.microphone, system: call.system, people: people, roomLead: call.roomLead ?? 0)
         } else {
             try await SpeakerSeparation.turns(in: samples, people: people)
         }

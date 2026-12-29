@@ -91,7 +91,12 @@ struct SpeakersCommand: AsyncParsableCommand {
             microphone: try AudioLoader.loadMono16k(folder.appending(path: "mic.m4a")),
             system: try AudioLoader.loadMono16k(folder.appending(path: "system.m4a"))
         ).delayingMicrophone(by: info.microphoneDelay ?? 0)
-        if let delays = info.systemAudioDelays, !delays.isEmpty { lined = lined.tracks.placingSystemAudio(by: delays) }
+        var delays = info.systemAudioDelays ?? []
+        if transcribe, TrackDelay.followedTheRoom(delays) {
+            delays = lined.tracks.measuredSystemAudioDelays
+            log("Lined up again, in \(delays.count) steps")
+        }
+        if !delays.isEmpty { lined = lined.tracks.placingSystemAudio(by: delays) }
         var microphoneSpeech: [ClosedRange<Double>] = []
         if !silencing {
             let cleaned = lined.tracks.removingEcho()
@@ -120,6 +125,7 @@ struct SpeakersCommand: AsyncParsableCommand {
             microphone: lined.tracks.microphone,
             system: lined.tracks.system,
             people: info.people,
+            roomLead: lined.tracks.roomLead ?? 0,
             silencingOtherSide: silencing
         )
         let found = Speakers.name(Speakers.speakers(from: turns), with: known)
@@ -130,9 +136,20 @@ struct SpeakersCommand: AsyncParsableCommand {
             let system = try await transcribedLikeTheApp(lined.tracks.system, language: language)
             let microphone = try await transcribedLikeTheApp(lined.tracks.microphone, language: language)
             let speech = await ConversationProcessor.microphoneSpeech(microphoneSpeech, in: lined.tracks.microphone)
-            segments = ConversationProcessor.merging(microphone: microphone, system: system, microphoneSpeech: speech).segments
+            segments = ConversationProcessor.merging(microphone: microphone, system: system, microphoneSpeech: speech, roomLead: lined.tracks.roomLead).segments
         }
-        for segment in Speakers.attribute(segments, turns: turns, speakers: found) {
+        segments = Speakers.attribute(segments, turns: turns, speakers: found)
+        if lined.tracks.roomLead != nil {
+            var heard = ProcessedConversation(
+                transcript: Transcript(language: result.transcript.language, segments: segments),
+                speakers: found.map { ConversationSpeaker(label: $0.label, speechSeconds: $0.speechSeconds, embedding: $0.centroid, naming: $0.naming) },
+                turns: [],
+                notes: Notes()
+            )
+            ClearestTrack.find(for: &heard, in: lined.tracks)
+            log(ClearestTrack.description(of: heard) ?? "Someone in the room is on the call too, but no Speaker is clearly them")
+        }
+        for segment in segments {
             let input = segment.input.map { $0 == .microphone ? "mic" : "sys" } ?? "-  "
             for word in segment.words ?? [] {
                 print(String(format: "%8.2f  %@  %@  %@  %@", word.start, input, sides[segment.speaker ?? ""] ?? "?    ", segment.speaker ?? "?", word.text))

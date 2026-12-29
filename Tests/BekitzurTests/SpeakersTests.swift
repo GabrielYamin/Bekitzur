@@ -70,6 +70,18 @@ struct SpeakersTests {
         #expect(Set(turns.map(\.voice)) == ["system S1", "system S2"])
     }
 
+    /// The microphone hears them before the call does, by more than how far apart two people talking together can be.
+    @Test func aVoiceTheCallHasLaterIsOnePerson() {
+        let beside = [turn("S1", 10, 12, [0.5, 0.866, 0]), turn("S1", 14, 16, [0.5, 0.866, 0]), turn("S1", 18, 20, [0.5, 0.866, 0])]
+        let call = [turn("S1", 11.6, 13.6, guest), turn("S1", 15.6, 17.6, guest), turn("S1", 19.6, 21.6, guest)]
+
+        let turns = SpeakerSeparation.sides(user: beside, other: call, roomLead: 1.6)
+        let without = SpeakerSeparation.sides(user: beside, other: call)
+
+        #expect(Set(turns.map(\.voice)) == ["system S1"])
+        #expect(Set(without.map(\.voice)) == ["system S1", "microphone S1"])
+    }
+
     /// As alike, but one after the other, as two people talk.
     @Test func aVoiceSomewhatAlikeThatTalksInTurnIsAnotherPerson() {
         let user = [turn("S1", 21, 39, [0.5, 0.866, 0]), turn("S1", 54, 70, [0.5, 0.866, 0])]

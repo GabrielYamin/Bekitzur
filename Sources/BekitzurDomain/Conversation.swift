@@ -56,6 +56,9 @@ public struct ConversationSpeaker: Codable, Sendable, Equatable {
     public var speechSeconds: Double
     public var embedding: [Float]
     public var naming: SpeakerNaming
+    /// The track to play them from in a call with someone heard by both, first in the room and then through the call
+    /// (`PlaybackPlan`); nil otherwise, and for someone who said too little to tell.
+    public var playsFrom: RecordingInput?
 
     public init(label: String, speechSeconds: Double, embedding: [Float], naming: SpeakerNaming) {
         self.label = label
@@ -108,6 +111,9 @@ public struct ProcessedConversation: Codable, Sendable, Equatable {
     /// words, times the words of people who talk at once one after the other, so the Transcript groups their lines by
     /// these too.
     public var together: [TalkingAtOnce]?
+    /// Seconds from when the microphone hears the people in the room who are also on the call to when the call has them,
+    /// which is when the Transcript does; nil without anyone like that.
+    public var roomLead: Double?
 
     public init(transcript: Transcript, speakers: [ConversationSpeaker], turns: [Turn], notes: Notes, notesFixes: Set<TranscriptFlags.Word>? = nil, notesEdited: Bool? = nil) {
         self.transcript = transcript

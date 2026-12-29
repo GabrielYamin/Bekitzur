@@ -1501,7 +1501,9 @@ final class AppModel {
                         assumed: usualLanguage,
                         people: info.people,
                         microphoneDelay: info.microphoneDelay,
-                        systemAudioDelays: info.systemAudioDelays,
+                        // Transcribed again, a call lined up with someone in the room is lined up anew; a Transcript
+                        // that's kept has its times by the delays it was made with.
+                        systemAudioDelays: kept == nil && TrackDelay.followedTheRoom(info.systemAudioDelays ?? []) ? nil : info.systemAudioDelays,
                         transcript: transcript,
                         givenIsLive: kept == nil && live != nil,
                         salvage: salvage,
@@ -1536,6 +1538,7 @@ final class AppModel {
                 if info.language == nil { lastLanguage = language }
                 if let measuredDelay { AppLog.write(String(format: "%@: microphone track lined up, played %.0f ms later", id, measuredDelay * 1000)) }
                 if let measuredDelays { AppLog.write("\(id): \(Self.describe(measuredDelays))") }
+                if notesOnly == nil, let tracks = ClearestTrack.description(of: result) { AppLog.write("\(id): \(tracks)") }
                 let notes = result.notes
                 AppLog.write(String(
                     format: "%@: Notes ready after %.0f s: %@, %d Speakers, %d Decisions, %d Action Items, %d Open Questions",
@@ -1663,7 +1666,7 @@ final class AppModel {
             let system = try await transcribeInHelper(tracks.system, language: language ?? given?.language, assumed: assumed)
             let microphone = try await transcribeInHelper(tracks.microphone, language: system.language, assumed: assumed)
             let speech = await ConversationProcessor.microphoneSpeech(prepared.microphoneSpeech, in: tracks.microphone)
-            transcript = ConversationProcessor.merging(microphone: microphone, system: system, microphoneSpeech: speech)
+            transcript = ConversationProcessor.merging(microphone: microphone, system: system, microphoneSpeech: speech, roomLead: tracks.roomLead)
         } else {
             progress(.transcribing)
             transcript = try await transcribeInHelper(samples, language: language, assumed: assumed)

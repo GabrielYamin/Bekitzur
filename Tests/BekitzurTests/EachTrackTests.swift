@@ -30,6 +30,16 @@ struct EachTrackTests {
         #expect(merged.segments.filter { $0.input == .microphone }.flatMap { $0.words ?? [] }.map(\.text) == ["כן", "הבנתי"])
     }
 
+    /// The microphone hears someone in the room 0.65 seconds before the call brings them back.
+    @Test func whatTheCallRepeatsOfSomeoneInTheRoomIsWrittenOnce() {
+        let system = Transcript(language: .hebrew, segments: [segment([(10.65, "סוג"), (10.95, "של"), (11.25, "בדיקה")])])
+        let microphone = Transcript(language: .hebrew, segments: [segment([(10.0, "סוג"), (10.3, "של"), (10.6, "בדיקה"), (12.0, "הבנתי")])])
+
+        let merged = ConversationProcessor.merging(microphone: microphone, system: system, microphoneSpeech: [9.9...12.4], roomLead: 0.65)
+
+        #expect(merged.segments.filter { $0.input == .microphone }.flatMap { $0.words ?? [] }.map(\.text) == ["הבנתי"])
+    }
+
     /// Speech recognition can write "תודה רבה לך, אדוני היושב-ראש" where the microphone is silent.
     @Test func microphoneWordsAwayFromItsSpeechGo() {
         let system = Transcript(language: .hebrew, segments: [segment([(55.6, "וקצת"), (56.0, "אג'נדה,"), (57.7, "וכל")])])

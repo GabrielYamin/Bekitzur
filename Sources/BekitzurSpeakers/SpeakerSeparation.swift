@@ -96,6 +96,7 @@ public enum SpeakerSeparation {
     ///   - mixed: Both tracks summed.
     ///   - microphone: Lined up with `system`, and without the other side when they came through speakers.
     ///   - people: How many people spoke on both sides together, when the user said.
+    ///   - roomLead: How long before the call the microphone hears people in the room who are also on it.
     ///   - silencingOtherSide: True for a microphone that still has the other side: it's silenced while they talk,
     ///     except where the user talks over them (`TalkingOver`), for comparing.
     public static func turns(
@@ -103,6 +104,7 @@ public enum SpeakerSeparation {
         microphone: [Float],
         system: [Float],
         people: Int? = nil,
+        roomLead: Double = 0,
         timeline: Timeline = .nemotron,
         silencingOtherSide: Bool = false
     ) async throws -> [SpeakerTurn] {
@@ -115,7 +117,7 @@ public enum SpeakerSeparation {
             : microphone
         let user = userSide.allSatisfy({ abs($0) < 0.0005 }) ? [] : try await turns(in: userSide, timeline: timeline)
         let other = try await turns(in: system, people: people.map { max(1, $0 - Set(user.map(\.voice)).count) }, timeline: timeline)
-        return sides(user: user, other: other)
+        return sides(user: user, other: other, roomLead: roomLead)
     }
 
     /// Seconds of speech in the system audio that make a Recording a call.
@@ -159,14 +161,15 @@ public enum SpeakerSeparation {
     /// Someone beside the recording Mac who's on the call from another computer sounds different in each, near one
     /// microphone and through another and the call. A voice only somewhat alike (`maybeSameVoice`) is theirs when the
     /// two also talk at the same times (`talkTogether`).
-    static func sides(user: [SpeakerTurn], other: [SpeakerTurn]) -> [SpeakerTurn] {
+    static func sides(user: [SpeakerTurn], other: [SpeakerTurn], roomLead: Double = 0) -> [SpeakerTurn] {
         let otherTurns = Dictionary(grouping: other, by: \.voice)
         let otherVoices = otherTurns.mapValues(Speakers.weightedMean)
         let same = Dictionary(grouping: user, by: \.voice).compactMapValues { turns -> String? in
             let fingerprint = Speakers.weightedMean(turns)
             let alike = otherVoices.map { ($0.key, Speakers.cosine(fingerprint, $0.value)) }.sorted { $0.1 > $1.1 }
             if let best = alike.first, best.1 >= sameVoice { return best.0 }
-            return alike.first { $0.1 >= maybeSameVoice && talkTogether(turns, otherTurns[$0.0] ?? []) }?.0
+            let inTheCall = turns.map { SpeakerTurn(voice: $0.voice, start: $0.start + roomLead, end: $0.end + roomLead, embedding: $0.embedding, input: $0.input) }
+            return alike.first { $0.1 >= maybeSameVoice && talkTogether(inTheCall, otherTurns[$0.0] ?? []) }?.0
         }
         let relabeled = user.map {
             SpeakerTurn(voice: same[$0.voice].map { "system \($0)" } ?? "microphone \($0.voice)", start: $0.start, end: $0.end, embedding: $0.embedding, input: .microphone)
