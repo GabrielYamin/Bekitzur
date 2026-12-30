@@ -9,18 +9,25 @@ public enum TrackAlignment {
     ///
     /// The copy comes after the system audio by however long the speakers take to play it, and a recording that lost
     /// audio on the way drifts. Eight-second windows alone would place a change seconds away from the loss, so the
-    /// 2-second pass finds where it is.
+    /// 2-second pass finds where it is. What the microphone hears well before the system audio isn't a copy from the
+    /// speakers but someone in the room who's also on the call (`roomLead`), which doesn't line anything up.
     /// - Parameters:
     ///   - microphone: 16 kHz mono, like `system`.
     public static func systemAudioDelays(microphone: [Float], system: [Float], sampleRate: Double = 16_000) -> [TrackDelay] {
-        let coarse = lags(of: system, in: microphone, window: 8, hop: 4, searching: 1, sampleRate: sampleRate) { _ in 0 }
+        let all = lags(of: system, in: microphone, window: 8, hop: 4, searching: 1, sampleRate: sampleRate) { _ in 0 }
+        let coarse = all.filter { $0.lag >= earliestCopy }
         // Too little of the other side to follow along: one delay for the whole call, from its loudest stretches together.
         guard coarse.count >= 3 else {
-            return copyLag(of: system, in: microphone, sampleRate: sampleRate).map { [TrackDelay(from: 0, delay: $0)] } ?? []
+            return copyLag(of: system, in: microphone, sampleRate: sampleRate).flatMap { $0 >= earliestCopy ? [TrackDelay(from: 0, delay: $0)] : nil } ?? []
         }
         let near = smoothed(coarse, radius: 1)
-        let fine = lags(of: system, in: microphone, window: 2, hop: 1, searching: 0.04, sampleRate: sampleRate) { time in
+        var fine = lags(of: system, in: microphone, window: 2, hop: 1, searching: 0.04, sampleRate: sampleRate) { time in
             near.min { abs($0.time - time) < abs($1.time - time) }?.lag ?? 0
+        }
+        // While someone in the room talks there's no copy to follow, only chance matches near the last one.
+        if coarse.count < all.count {
+            let reach = Int(4 * sampleRate)
+            fine.removeAll { window in !coarse.contains { abs($0.time - window.time) <= reach } }
         }
         // A stray peak or two isn't a change. Within a few ms, a room's reflections take turns being the strongest path,
         // so smaller moves stay one delay.
@@ -39,6 +46,42 @@ public enum TrackAlignment {
             return TrackDelay(from: Double(from) / sampleRate, delay: (median(run.lags) * sampleRate).rounded() / sampleRate)
         }
     }
+
+    /// A copy from the Mac's speakers comes after the system audio, give or take how exactly the tracks start together.
+    private static let earliestCopy = -0.05
+
+    /// How long before the call the microphone hears the people in the room who are also on it from a computer of their
+    /// own: the call brings their voice back, half a second or so later. Nil without anyone like that.
+    /// - Parameters:
+    ///   - system: As `systemAudioDelays` places it.
+    public static func roomLead(microphone: [Float], system: [Float], sampleRate: Double = 16_000) -> Double? {
+        // The strongest match wherever it is, then whether it's early: a copy from the speakers also matches weakly at
+        // other times, early ones too.
+        let early = lags(of: system, in: microphone, window: 8, hop: 4, searching: 1, sampleRate: sampleRate) { _ in 0 }.filter { $0.lag <= latestInRoom }
+        guard early.count >= 5 else { return nil }
+        let lead = median(early.map(\.lag))
+        // Chance peaks are anywhere; a person's are together, give or take how the call's own delay changes.
+        guard early.filter({ abs($0.lag - lead) <= leadRange }).count * 2 > early.count else { return nil }
+        return -lead
+    }
+
+    /// No call brings a voice back sooner.
+    private static let latestInRoom = -0.15
+
+    /// Whether what the system audio has in `stretch` was in the microphone `lead` seconds before, more than at any other
+    /// time around.
+    public static func isHeardBefore(_ stretch: ClosedRange<Double>, by lead: Double, microphone: [Float], system: [Float], sampleRate: Double = 16_000) -> Bool {
+        let from = Int(stretch.lowerBound * sampleRate), count = Int((stretch.upperBound - stretch.lowerBound) * sampleRate)
+        let maxLag = Int(sampleRate)
+        guard from >= 0, count > maxLag, from + count <= min(system.count, microphone.count),
+              let correlator = Correlator(minimumSize: count + maxLag, sampleRate: sampleRate) else { return false }
+        let r = correlator.normalized(microphone[from..<(from + count)], system[from..<(from + count)], maxLag: maxLag)
+        let peak = vDSP.indexOfMaximum(vDSP.absolute(r))
+        return peak.1 >= 0.1 && abs(Double(Int(peak.0) - maxLag) / sampleRate + lead) <= leadRange
+    }
+
+    /// How far from `roomLead` a person's voice can be: the call's own delay changes along it.
+    private static let leadRange = 0.1
 
     /// The copy's lag behind the system audio, in windows of `window` seconds every `hop` where the other side talks and
     /// the copy is clear, searched `searching` seconds either way of where `around` says it is, by the window's middle.

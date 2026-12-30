@@ -33,34 +33,13 @@ final class PlaybackModel {
     /// - Parameters:
     ///   - microphoneDelay: Seconds the microphone track starts later than the others, to line up a call.
     ///   - systemAudioDelays: How much later the system audio track plays along a call, to line it up.
-    func load(_ tracks: [URL], microphoneDelay: Double = 0, systemAudioDelays: [TrackDelay] = []) async {
+    ///   - plan: For a call with someone heard by both tracks, which one plays when.
+    func load(_ tracks: [URL], microphoneDelay: Double = 0, systemAudioDelays: [TrackDelay] = [], plan: PlaybackPlan? = nil) async {
         stop()
-        let composition = AVMutableComposition()
-        // A track that can't be read, as one left damaged when its device stopped, leaves the others to play.
-        for url in tracks {
-            var lane: AVMutableCompositionTrack?
-            do {
-                let asset = AVURLAsset(url: url)
-                guard let track = try await asset.loadTracks(withMediaType: .audio).first else { continue }
-                let length = try await asset.load(.duration)
-                lane = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-                guard let lane else { continue }
-                let name = url.deletingPathExtension().lastPathComponent
-                if name == ConversationRecorder.Track.systemAudio.name, !systemAudioDelays.isEmpty {
-                    try Self.insert(track, into: lane, pieces: TrackDelay.pieces(systemAudioDelays, duration: length.seconds))
-                } else {
-                    let start = name == ConversationRecorder.Track.microphone.name ? CMTime(seconds: microphoneDelay, preferredTimescale: 48_000) : .zero
-                    try lane.insertTimeRange(CMTimeRange(start: .zero, duration: length), of: track, at: start)
-                }
-            } catch {
-                if let lane { composition.removeTrack(lane) }
-                AppLog.write("Playback left out \(url.lastPathComponent): \(error)")
-            }
-        }
-        guard !composition.tracks.isEmpty else { return }
-
+        guard let (composition, audioMix) = await Self.composition(of: tracks, microphoneDelay: microphoneDelay, systemAudioDelays: systemAudioDelays, plan: plan) else { return }
         let item = AVPlayerItem(asset: composition)
         item.audioTimePitchAlgorithm = .spectral
+        item.audioMix = audioMix
         let player = AVPlayer(playerItem: item)
         player.defaultRate = rate
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
@@ -75,6 +54,81 @@ final class PlaybackModel {
         self.player = player
         duration = composition.duration.seconds
         isLoaded = true
+    }
+
+    /// The tracks as they play together, and how loud each is along the way when a plan says; nil when none can be read.
+    static func composition(
+        of tracks: [URL],
+        microphoneDelay: Double,
+        systemAudioDelays: [TrackDelay],
+        plan: PlaybackPlan?
+    ) async -> (AVMutableComposition, AVAudioMix?)? {
+        let composition = AVMutableComposition()
+        var mix: [AVMutableAudioMixInputParameters] = []
+        // A track that can't be read, as one left damaged when its device stopped, leaves the others to play.
+        for url in tracks {
+            var lane: AVMutableCompositionTrack?
+            do {
+                let asset = AVURLAsset(url: url)
+                guard let track = try await asset.loadTracks(withMediaType: .audio).first else { continue }
+                let length = try await asset.load(.duration)
+                lane = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+                guard let lane else { continue }
+                let name = url.deletingPathExtension().lastPathComponent
+                if name == ConversationRecorder.Track.systemAudio.name {
+                    let delays = systemAudioDelays.isEmpty ? [TrackDelay(from: 0, delay: 0)] : systemAudioDelays
+                    try insert(track, into: lane, pieces: TrackDelay.pieces(delays, duration: length.seconds))
+                    if let plan { mix.append(fading(lane, out: plan.callSilent)) }
+                } else if name == ConversationRecorder.Track.microphone.name, let plan {
+                    let pieces = plan.microphonePieces(delay: microphoneDelay, duration: length.seconds)
+                    try insert(track, into: lane, pieces: pieces)
+                    mix.append(fading(lane, in: pieces))
+                } else {
+                    let start = name == ConversationRecorder.Track.microphone.name ? CMTime(seconds: microphoneDelay, preferredTimescale: 48_000) : .zero
+                    try lane.insertTimeRange(CMTimeRange(start: .zero, duration: length), of: track, at: start)
+                }
+            } catch {
+                if let lane { composition.removeTrack(lane) }
+                AppLog.write("Playback left out \(url.lastPathComponent): \(error)")
+            }
+        }
+        guard !composition.tracks.isEmpty else { return nil }
+        guard plan != nil else { return (composition, nil) }
+        // One track can only stand in for the other if both are there.
+        guard mix.count == 2 else {
+            return await Self.composition(of: tracks, microphoneDelay: microphoneDelay, systemAudioDelays: systemAudioDelays, plan: nil)
+        }
+        let audioMix = AVMutableAudioMix()
+        audioMix.inputParameters = mix
+        return (composition, audioMix)
+    }
+
+    /// How long a track takes to come in or go out, so it doesn't click.
+    private static let fade = 0.03
+
+    /// The lane silent during `stretches`.
+    private static func fading(_ lane: AVMutableCompositionTrack, out stretches: [ClosedRange<Double>]) -> AVMutableAudioMixInputParameters {
+        let volume = AVMutableAudioMixInputParameters(track: lane)
+        for stretch in stretches {
+            volume.setVolumeRamp(fromStartVolume: 1, toEndVolume: 0, timeRange: range(stretch.lowerBound, fade))
+            volume.setVolumeRamp(fromStartVolume: 0, toEndVolume: 1, timeRange: range(stretch.upperBound - fade, fade))
+        }
+        return volume
+    }
+
+    /// The lane coming in and going out at the ends of each piece.
+    private static func fading(_ lane: AVMutableCompositionTrack, in pieces: [TrackDelay.Piece]) -> AVMutableAudioMixInputParameters {
+        let volume = AVMutableAudioMixInputParameters(track: lane)
+        for piece in pieces {
+            volume.setVolumeRamp(fromStartVolume: 0, toEndVolume: 1, timeRange: range(piece.at, fade))
+            let end = piece.at + piece.source.upperBound - piece.source.lowerBound
+            volume.setVolumeRamp(fromStartVolume: 1, toEndVolume: 0, timeRange: range(end - fade, fade))
+        }
+        return volume
+    }
+
+    private static func range(_ start: Double, _ duration: Double) -> CMTimeRange {
+        CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 48_000), duration: CMTime(seconds: duration, preferredTimescale: 48_000))
     }
 
     /// Each stretch of the track where it plays, with silence where one starts after the last ends.

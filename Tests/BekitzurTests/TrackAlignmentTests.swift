@@ -86,6 +86,39 @@ struct TrackAlignmentTests {
         for second in [10, 30, 60, 80] { #expect(placed[second * rate + 320] == call[second * rate]) }
     }
 
+    /// Someone beside the recording Mac who's on the call from another computer: the microphone hears them, and the call
+    /// brings them back 550 ms later. The other side comes out of the speakers 80 ms after the call has it, much quieter.
+    private func roomCall() -> (microphone: [Float], system: [Float]) {
+        var room = Noise(seed: 1), remote = Noise(seed: 5), noise = Noise(seed: 2)
+        let count = 120 * rate, lead = 550 * rate / 1_000, late = 80 * rate / 1_000
+        // Twenty seconds of one, then ten of the other.
+        let near = (0..<count).map { i in (i / rate) % 30 < 20 ? room.next() * 0.3 : 0 }
+        let far = (0..<count).map { i in (i / rate) % 30 >= 21 ? remote.next() * 0.3 : 0 }
+        let system = (0..<count).map { i in (i >= lead ? 0.8 * near[i - lead] : 0) + far[i] }
+        let microphone = (0..<count).map { i in near[i] + (i >= late ? 0.2 * far[i - late] : 0) + noise.next() * 0.01 }
+        return (microphone, system)
+    }
+
+    @Test func someoneInTheRoomWhosAlsoOnTheCallDoesntLineItUp() throws {
+        let call = roomCall()
+
+        let delays = TrackAlignment.systemAudioDelays(microphone: call.microphone, system: call.system)
+        let lead = try #require(TrackAlignment.roomLead(microphone: call.microphone, system: call.system))
+
+        #expect(delays == [TrackDelay(from: 0, delay: 0.08)])
+        #expect(abs(lead - 0.55) < 0.001)
+        let near = TrackAlignment.isHeardBefore(5...9, by: lead, microphone: call.microphone, system: call.system)
+        let far = TrackAlignment.isHeardBefore(22...26, by: lead, microphone: call.microphone, system: call.system)
+        #expect(near)
+        #expect(!far)
+    }
+
+    @Test func aCopyFromTheSpeakersIsNoOneInTheRoom() {
+        let call = talking(seconds: 60)
+
+        #expect(TrackAlignment.roomLead(microphone: microphone(hearing: call, shift: 320, gain: 0.12), system: call) == nil)
+    }
+
     /// Speakers and a microphone with clocks of their own, 50 parts per million apart: the copy moves a little at a time,
     /// and the delay follows.
     @Test func aCopyThatDriftsIsFollowedWithinAFewMilliseconds() throws {
