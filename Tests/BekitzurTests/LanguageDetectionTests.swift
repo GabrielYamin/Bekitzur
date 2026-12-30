@@ -81,7 +81,7 @@ struct LanguageDetectionTests {
     }
 
     @Test(.enabled(if: canDetect))
-    func englishIsDetectedAndTranscribedByRegularWhisper() async throws {
+    func englishIsDetectedAndTranscribedByTheEnglishModel() async throws {
         let speech = try Self.synthesized(
             "We agreed to ship the new dashboard on Thursday. Dana will write the release notes, and Omer will check the alerts before the weekend. Let's meet again next week to see how the first users like it, and decide what comes next."
         )

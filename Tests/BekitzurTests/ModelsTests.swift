@@ -52,6 +52,40 @@ struct ModelsTests {
         #expect(!FileManager.default.fileExists(atPath: old.deletingLastPathComponent().path))
     }
 
+    @Test func anUpdateDownloadsAChangedModelWithoutAskingButAFirstInstallAsks() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ModelStore(folder: folder)
+        let same = model("same", bytes: 200_000_000)
+        let changed = model("changed", bytes: 200_000_000, replaces: ["old/model.bin"])
+        let files = [same, changed]
+
+        let firstInstall = store.updates(files)
+        try write(200_000_000, at: store.url(of: same))
+        let halfInstalled = store.updates(files)
+        try write(150_000_000, at: folder.appending(path: "old/model.bin"))
+        let updated = store.updates(files)
+        try write(200_000_000, at: store.url(of: changed))
+        let upToDate = store.updates(files)
+
+        #expect(firstInstall.isEmpty)
+        #expect(halfInstalled.isEmpty)
+        #expect(updated == [changed])
+        #expect(upToDate.isEmpty)
+    }
+
+    /// Installs up to 0.10.3 have OpenAI's Whisper large-v3-turbo there.
+    @Test func theEnglishModelTakesThePlaceOfTheOneBefore() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ModelStore(folder: folder)
+        let before = folder.appending(path: "whisper-large-v3-turbo-ggml/ggml-large-v3-turbo.bin")
+        try write(1_624_555_275, at: before)
+
+        #expect(store.installed(.englishSpeech) == before)
+        #expect(store.missing([.englishSpeech]) == [.englishSpeech])
+    }
+
     @Test func whatsLeftToDownloadLeavesOutPartialDownloads() throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

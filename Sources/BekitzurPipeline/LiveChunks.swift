@@ -164,8 +164,8 @@ public enum LiveChunks {
     }
 }
 
-/// Tells Hebrew from English by the first speech, with whisper.cpp's language detection on regular Whisper: ivrit.ai's
-/// model answers Hebrew, all but certain, even for English.
+/// Tells Hebrew from English by the first speech, with whisper.cpp's language detection on the English model: ivrit.ai's
+/// answers Hebrew, all but certain, even for English.
 ///
 /// 10 seconds of speech gives the right language a high probability, and 30 seconds a near-certain one.
 enum LanguageDetection {
@@ -205,7 +205,7 @@ final class ChunkSession {
     private let usual: ConversationLanguage?
     /// The language's model, once it's known.
     private var transcriber: Transcriber?
-    /// Regular Whisper, which is also the English model, until the language is known.
+    /// The English model, which also detects the language, until it's known.
     private var detecting: Transcriber?
     private var waiting: [Chunk] = []
     /// The waiting chunks' speech, up to what detection hears.
@@ -290,7 +290,7 @@ final class ChunkSession {
         }
     }
 
-    /// Switches from detecting to transcribing; regular Whisper is let go before ivrit.ai's model loads.
+    /// Switches from detecting to transcribing; the English model is let go before ivrit.ai's loads.
     private func use(_ decided: ConversationLanguage) throws {
         if decided == .english { transcriber = detecting }
         detecting = nil

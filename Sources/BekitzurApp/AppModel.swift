@@ -163,6 +163,8 @@ final class AppModel {
     /// The models' download while it runs, or why it stopped.
     private(set) var modelDownload: ModelDownload?
     @ObservationIgnored private var modelTask: Task<Void, Never>?
+    /// The user stopped a download since launch.
+    @ObservationIgnored private var stoppedModelDownload = false
 
     struct ModelDownload {
         /// What's happening, like "Downloading the language model".
@@ -350,6 +352,7 @@ final class AppModel {
             AppLog.write("Deleted Sortformer's model, which Nemotron 3 Diarization replaced: \(freed.formatted(.byteCount(style: .file)))")
         }
         Task { await checkForUpdatesRegularly() }
+        Task { await updateModelsRegularly() }
         watchCalls()
         indexConversations()
         refreshMicrophones()
@@ -660,8 +663,19 @@ final class AppModel {
         return String(localized: "Bekitzur needs its speech and language models to transcribe and write Notes: \(size) to download.")
     }
 
+    /// At launch and every six hours: after an update that changed a model, the new one downloads by itself, and the app
+    /// reads the old one until it's in. Not during a recording, whose call may need the network.
+    private func updateModelsRegularly() async {
+        while true {
+            if !isRecording, !stoppedModelDownload, !BekitzurPaths.modelStore.updates().isEmpty { downloadModels(automatically: true) }
+            try? await Task.sleep(for: .seconds(6 * 3_600))
+        }
+    }
+
     /// Downloads the missing models, then the speaker models, and processes the Conversations that waited for them.
-    func downloadModels() {
+    /// - Parameter automatically: Without the user asking: not over a phone's hotspot or in Low Data Mode, and where it
+    ///   can't, the note offers the download instead of an error.
+    func downloadModels(automatically: Bool = false) {
         guard modelTask == nil else { return }
         if case .tooLow(let gigabytes) = memory {
             AppLog.write("Models not downloaded: this Mac has \(gigabytes) GB of memory")
@@ -674,22 +688,30 @@ final class AppModel {
         let needed = total + 500_000_000
         if let free = store.freeSpace(), free < needed {
             let need = needed.formatted(.byteCount(style: .file)), have = free.formatted(.byteCount(style: .file))
-            modelDownload = ModelDownload(step: "", total: total, failure: String(localized: "Bekitzur needs \(need) free for its models, and this Mac has \(have)."))
+            if !automatically {
+                modelDownload = ModelDownload(step: "", total: total, failure: String(localized: "Bekitzur needs \(need) free for its models, and this Mac has \(have)."))
+            }
             AppLog.write("Models not downloaded: they need \(need) free, and this Mac has \(have)")
             return
         }
-        AppLog.write("Downloading the models: \(ModelFile.groups(of: files).map(\.name).joined(separator: ", ")), \(total.formatted(.byteCount(style: .file))) to go")
+        let names = ModelFile.groups(of: files).map(\.name).joined(separator: ", ")
+        AppLog.write("Downloading the models\(automatically ? " by itself" : ""): \(names), \(total.formatted(.byteCount(style: .file))) to go")
         modelDownload = ModelDownload(step: String(localized: "Starting the download"), total: total)
-        modelTask = Task { await runModelDownload(files, into: store) }
+        modelTask = Task { await runModelDownload(files, into: store, automatically: automatically) }
     }
 
-    /// Stops the download; what arrived stays, and the next download continues from it.
+    /// Stops the download; what arrived stays, and the next download continues from it. It doesn't start by itself again
+    /// until the next launch.
     func stopModelDownload() {
+        stoppedModelDownload = true
         modelTask?.cancel()
     }
 
-    private func runModelDownload(_ files: [ModelFile], into store: ModelStore) async {
-        let downloader = ModelDownloader(log: { AppLog.write("Model download: \($0)") })
+    private func runModelDownload(_ files: [ModelFile], into store: ModelStore, automatically: Bool) async {
+        let configuration = URLSessionConfiguration.default
+        configuration.allowsExpensiveNetworkAccess = !automatically
+        configuration.allowsConstrainedNetworkAccess = !automatically
+        let downloader = ModelDownloader(configuration: configuration, log: { AppLog.write("Model download: \($0)") })
         var finished: Int64 = 0
         do {
             for file in files {
@@ -714,7 +736,11 @@ final class AppModel {
         } catch {
             var reason = error.localizedDescription
             if !reason.hasSuffix(".") { reason += "." }
-            modelDownload?.failure = String(localized: "The download stopped: \(reason) Trying again continues from where it stopped.")
+            if automatically {
+                modelDownload = nil
+            } else {
+                modelDownload?.failure = String(localized: "The download stopped: \(reason) Trying again continues from where it stopped.")
+            }
             AppLog.write("Model download failed: \(error)")
         }
         modelTask = nil
