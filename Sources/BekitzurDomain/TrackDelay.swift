@@ -13,10 +13,21 @@ public struct TrackDelay: Codable, Sendable, Hashable {
         self.delay = delay
     }
 
+    /// Whether these came from someone in the room who was also on the call, as calls were lined up before 0.10.4: the
+    /// microphone hears them well before the call does, and a copy from the Mac's speakers after it.
+    public static func followedTheRoom(_ delays: [TrackDelay]) -> Bool {
+        delays.contains { $0.delay < -0.15 }
+    }
+
     /// A stretch of the track, in its own seconds, and where it starts playing.
     public struct Piece: Equatable, Sendable {
         public var source: Range<Double>
         public var at: Double
+
+        public init(source: Range<Double>, at: Double) {
+            self.source = source
+            self.at = at
+        }
     }
 
     /// Where each stretch of a track `duration` seconds long plays. A stretch that would start before the one before it

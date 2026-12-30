@@ -96,6 +96,7 @@ public enum SpeakerSeparation {
     ///   - mixed: Both tracks summed.
     ///   - microphone: Lined up with `system`, and without the other side when they came through speakers.
     ///   - people: How many people spoke on both sides together, when the user said.
+    ///   - roomLead: How long before the call the microphone hears people in the room who are also on it.
     ///   - silencingOtherSide: True for a microphone that still has the other side: it's silenced while they talk,
     ///     except where the user talks over them (`TalkingOver`), for comparing.
     public static func turns(
@@ -103,6 +104,7 @@ public enum SpeakerSeparation {
         microphone: [Float],
         system: [Float],
         people: Int? = nil,
+        roomLead: Double = 0,
         timeline: Timeline = .nemotron,
         silencingOtherSide: Bool = false
     ) async throws -> [SpeakerTurn] {
@@ -115,7 +117,7 @@ public enum SpeakerSeparation {
             : microphone
         let user = userSide.allSatisfy({ abs($0) < 0.0005 }) ? [] : try await turns(in: userSide, timeline: timeline)
         let other = try await turns(in: system, people: people.map { max(1, $0 - Set(user.map(\.voice)).count) }, timeline: timeline)
-        return sides(user: user, other: other)
+        return sides(user: user, other: other, roomLead: roomLead)
     }
 
     /// Seconds of speech in the system audio that make a Recording a call.
@@ -155,12 +157,19 @@ public enum SpeakerSeparation {
     /// but a voice in the microphone whose fingerprint is a voice in the system audio is that person: someone in the
     /// room who also joined the call, or what's left of the other side in the microphone. Voices left from the other
     /// side match theirs well above `sameVoice`, and different people well below it.
-    static func sides(user: [SpeakerTurn], other: [SpeakerTurn]) -> [SpeakerTurn] {
-        let otherVoices = Dictionary(grouping: other, by: \.voice).mapValues(Speakers.weightedMean)
+    ///
+    /// Someone beside the recording Mac who's on the call from another computer sounds different in each, near one
+    /// microphone and through another and the call. A voice only somewhat alike (`maybeSameVoice`) is theirs when the
+    /// two also talk at the same times (`talkTogether`).
+    static func sides(user: [SpeakerTurn], other: [SpeakerTurn], roomLead: Double = 0) -> [SpeakerTurn] {
+        let otherTurns = Dictionary(grouping: other, by: \.voice)
+        let otherVoices = otherTurns.mapValues(Speakers.weightedMean)
         let same = Dictionary(grouping: user, by: \.voice).compactMapValues { turns -> String? in
             let fingerprint = Speakers.weightedMean(turns)
-            let best = otherVoices.map { ($0.key, Speakers.cosine(fingerprint, $0.value)) }.max { $0.1 < $1.1 }
-            return best.flatMap { $0.1 >= sameVoice ? $0.0 : nil }
+            let alike = otherVoices.map { ($0.key, Speakers.cosine(fingerprint, $0.value)) }.sorted { $0.1 > $1.1 }
+            if let best = alike.first, best.1 >= sameVoice { return best.0 }
+            let inTheCall = turns.map { SpeakerTurn(voice: $0.voice, start: $0.start + roomLead, end: $0.end + roomLead, embedding: $0.embedding, input: $0.input) }
+            return alike.first { $0.1 >= maybeSameVoice && talkTogether(inTheCall, otherTurns[$0.0] ?? []) }?.0
         }
         let relabeled = user.map {
             SpeakerTurn(voice: same[$0.voice].map { "system \($0)" } ?? "microphone \($0.voice)", start: $0.start, end: $0.end, embedding: $0.embedding, input: .microphone)
@@ -170,4 +179,25 @@ public enum SpeakerSeparation {
 
     /// The fingerprint similarity from which a voice in each input is one person.
     static let sameVoice: Float = 0.55
+
+    /// The fingerprint similarity from which a voice in each input is one person if they also talk at the same times.
+    /// Different people have scored up to 0.48, so it takes both.
+    static let maybeSameVoice: Float = 0.4
+
+    /// Whether a microphone voice talks almost only while a system audio voice does, and that one mostly while the
+    /// microphone's does. Both ways, since someone who only says "yes" while another person explains talks almost only
+    /// while they do.
+    static func talkTogether(_ microphone: [SpeakerTurn], _ system: [SpeakerTurn]) -> Bool {
+        share(of: microphone, during: system) >= 0.75 && share(of: system, during: microphone) >= 0.5
+    }
+
+    /// How much of the time in `turns` is within half a second of `others`: each input's turns start and end a little
+    /// differently.
+    static func share(of turns: [SpeakerTurn], during others: [SpeakerTurn]) -> Double {
+        let total = turns.map(\.duration).reduce(0, +)
+        guard total > 0 else { return 0 }
+        let around = others.map { ($0.start - 0.5)...($0.end + 0.5) }
+        let apart = removing(around, from: turns.map { $0.start...$0.end })
+        return 1 - apart.map { $0.upperBound - $0.lowerBound }.reduce(0, +) / total
+    }
 }

@@ -52,10 +52,14 @@ public struct MixedAudio: Sendable {
 public struct CallTracks: Sendable {
     public let microphone: [Float]
     public let system: [Float]
+    /// How long before the call the microphone hears people in the room who are also on it (`TrackAlignment.roomLead`),
+    /// measured by `removingEcho()`; nil without any.
+    public let roomLead: Double?
 
-    public init(microphone: [Float], system: [Float]) {
+    public init(microphone: [Float], system: [Float], roomLead: Double? = nil) {
         self.microphone = microphone
         self.system = system
+        self.roomLead = roomLead
     }
 
     /// How much later to play the microphone so it lines up with the system audio, from the copy of the system audio
@@ -86,7 +90,8 @@ public struct CallTracks: Sendable {
     public func removingEcho() -> (tracks: CallTracks, mixed: [Float], microphoneSpeech: [ClosedRange<Double>]) {
         let echo = EchoCanceller.cancel(microphone: microphone, system: system)
         let lined = Self.mixing(microphone: echo.ownSpeechOnly(), system: system)
-        return (lined.tracks, lined.mixed, echo.speech())
+        let lead = TrackAlignment.roomLead(microphone: microphone, system: system)
+        return (CallTracks(microphone: lined.tracks.microphone, system: lined.tracks.system, roomLead: lead), lined.mixed, echo.speech())
     }
 
     private static func mixing(microphone: [Float], system: [Float]) -> (tracks: CallTracks, mixed: [Float]) {
@@ -136,10 +141,10 @@ public enum ConversationProcessor {
 
     /// A call's tracks transcribed each on its own, as one Transcript: each stretch tagged with its track, so its words go
     /// to the voices heard there, and without what's left of the other side in the microphone: words that repeat the
-    /// system audio's within 0.4 seconds, next to another that does, since two people can say the same word at once.
+    /// system audio's within 0.4 seconds, or those of `roomLead` later, next to another that does, since two people can say the same word at once.
     /// Nor the microphone's words more than 0.25 seconds from its speech, which speech recognition wrote into silence.
     /// Transcribed together, two people talking at once come out as one, and one person's words are lost.
-    public static func merging(microphone: Transcript, system: Transcript, microphoneSpeech: [ClosedRange<Double>]) -> Transcript {
+    public static func merging(microphone: Transcript, system: Transcript, microphoneSpeech: [ClosedRange<Double>], roomLead: Double? = nil) -> Transcript {
         let heard = system.segments.flatMap { $0.words ?? [] }.map { (start: $0.start, text: normalized($0.text)) }
         let spoken = { (start: Double, end: Double) in microphoneSpeech.contains { $0.lowerBound <= end + 0.25 && start - 0.25 <= $0.upperBound } }
         let microphoneSegments = microphone.segments.compactMap { segment -> TranscriptSegment? in
@@ -148,7 +153,7 @@ public enum ConversationProcessor {
             guard let words = segment.words else { return spoken(segment.start, segment.end) ? segment : nil }
             let repeats = words.map { word in
                 let text = normalized(word.text)
-                return !text.isEmpty && heard.contains { abs($0.start - word.start) < 0.4 && $0.text == text }
+                return !text.isEmpty && heard.contains { $0.text == text && (abs($0.start - word.start) < 0.4 || abs($0.start - word.start - (roomLead ?? 0)) < 0.4) }
             }
             let kept = words.indices.filter { i in
                 // A word's last token can be timed seconds late, so no word counts as longer than 0.6 seconds.
@@ -268,7 +273,7 @@ public enum ConversationProcessor {
 
         progress(.recognizingSpeakers)
         let turns = if let call {
-            try await SpeakerSeparation.turns(in: samples, microphone: call.microphone, system: call.system, people: people)
+            try await SpeakerSeparation.turns(in: samples, microphone: call.microphone, system: call.system, people: people, roomLead: call.roomLead ?? 0)
         } else {
             try await SpeakerSeparation.turns(in: samples, people: people)
         }
@@ -301,6 +306,7 @@ public enum ConversationProcessor {
             turns: [],
             notes: Notes()
         )
+        if let call { ClearestTrack.find(for: &separated, in: call) }
         let labels = Dictionary(speakers.map { ($0.voice, $0.label) }, uniquingKeysWith: { first, _ in first })
         separated.together = OverlapSeparation.together(turns, labels: labels, length: Double(samples.count) / 16_000)
         return try rewriteNotes(

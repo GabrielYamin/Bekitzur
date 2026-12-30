@@ -37,13 +37,15 @@ struct ConversationDetail: View {
         // Reloaded when the status changes, since processing turns the recorded .aac tracks into .m4a files, and once a
         // call's tracks are lined up.
         .task(id: "\(info.id)-\(info.status)-\(info.microphoneDelay ?? -1)-\(info.systemAudioDelays?.hashValue ?? -1)") {
+            model.loadResult(info.id)
             if info.status == .recording || info.status == .processing {
                 playback.stop()
             } else {
                 await playback.load(
                     model.library.audioTracks(for: info.id),
                     microphoneDelay: info.microphoneDelay ?? 0,
-                    systemAudioDelays: info.systemAudioDelays ?? []
+                    systemAudioDelays: info.systemAudioDelays ?? [],
+                    plan: model.results[info.id].flatMap(PlaybackPlan.init)
                 )
             }
         }
